@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String        @id @default(cuid())
+  name             String
+  email            String        @unique
+  passwordHash     String        @map("password_hash")
+  role             String        // 'admin' | 'responder' | 'reporter'
+  assignedPostId   String?       @map("assigned_post_id")
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  reportedHotspots Hotspot[]     @relation("ReporterHotspots")
+  assignedHotspots Hotspot[]     @relation("ResponderHotspots")
+  activityLogs     ActivityLog[] @relation("ActorLogs")
+
+  @@map("users")
+}
+
+model Region {
+  id       String      @id
+  name     String
+  level    String      // 'provinsi' | 'kabupaten' | 'kecamatan' | 'blok_posko'
+  parentId String?     @map("parent_id")
+
+  parent   Region?     @relation("RegionHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Region[]    @relation("RegionHierarchy")
+  nodes    GraphNode[]
+
+  @@map("regions")
+}
+
+model GraphNode {
+  id        String      @id
+  code      String      @unique
+  name      String
+  type      String      // 'posko' | 'persimpangan' | 'titik_pantau'
+  regionId  String      @map("region_id")
+  latitude  Float
+  longitude Float
+
+  region    Region      @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  edgesFrom GraphEdge[] @relation("EdgeFromNode")
+  edgesTo   GraphEdge[] @relation("EdgeToNode")
+  hotspots  Hotspot[]
+
+  @@map("graph_nodes")
+}
+
+model GraphEdge {
+  id            String    @id @default(cuid())
+  fromNodeId    String    @map("from_node_id")
+  toNodeId      String    @map("to_node_id")
+  distanceKm    Float     @map("distance_km")
+  roadCondition String    @map("road_condition")
+  isBlocked     Boolean   @default(false) @map("is_blocked")
+
+  fromNode      GraphNode @relation("EdgeFromNode", fields: [fromNodeId], references: [id], onDelete: Cascade)
+  toNode        GraphNode @relation("EdgeToNode", fields: [toNodeId], references: [id], onDelete: Cascade)
+
+  @@unique([fromNodeId, toNodeId])
+  @@map("graph_edges")
+}
+
+model Hotspot {
+  id                  String        @id @default(cuid())
+  nodeId              String        @map("node_id")
+  reporterId          String        @map("reporter_id")
+  assignedResponderId String?       @map("assigned_responder_id")
+  severity            String        // 'rendah' | 'sedang' | 'tinggi'
+  status              String        // 'menunggu' | 'aktif' | 'dipadamkan' | 'padam'
+  tempC               Float         @default(28.0) @map("temp_c")
+  smokePpm            Float         @default(45.0) @map("smoke_ppm")
+  humidityPct         Float         @default(68.0) @map("humidity_pct")
+  description         String
+  resolvedAt          DateTime?     @map("resolved_at")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
+
+  node                GraphNode     @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  reporter            User          @relation("ReporterHotspots", fields: [reporterId], references: [id])
+  assignedResponder   User?         @relation("ResponderHotspots", fields: [assignedResponderId], references: [id])
+  activityLogs        ActivityLog[]
+
+  @@map("hotspots")
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  hotspotId  String   @map("hotspot_id")
+  actorId    String   @map("actor_id")
+  actionType String   @map("action_type")
+  prevStatus String?  @map("prev_status")
+  newStatus  String   @map("new_status")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  hotspot    Hotspot  @relation(fields: [hotspotId], references: [id], onDelete: Cascade)
+  actor      User     @relation("ActorLogs", fields: [actorId], references: [id])
+
+  @@map("activity_logs")
+}

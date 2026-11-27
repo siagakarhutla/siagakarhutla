@@ -1,0 +1,105 @@
+import { describe, it, expect } from 'vitest';
+import { MinPriorityQueue } from '../src/data-structures/MinPriorityQueue.js';
+import { RouteGraph } from '../src/data-structures/RouteGraph.js';
+
+function buildArjunoGraph(): RouteGraph {
+  const graph = new RouteGraph();
+  const nodes = [
+    { id: 'TRT-00', code: 'TRT-00', name: 'Pos Pendakian Tretes', type: 'posko' as const, regionId: 'BLK-TRT', latitude: -7.70438, longitude: 112.62720 },
+    { id: 'TRT-01', code: 'TRT-01', name: 'Pos 1 Pet Bocor', type: 'titik_pantau' as const, regionId: 'BLK-TRT', latitude: -7.70245, longitude: 112.62703 },
+    { id: 'TRT-02', code: 'TRT-02', name: 'Pos 2 Kopkopan', type: 'titik_pantau' as const, regionId: 'BLK-TRT', latitude: -7.72220, longitude: 112.61675 },
+    { id: 'PNC-01', code: 'PNC-01', name: 'Pos 3 Camp Pondokan', type: 'persimpangan' as const, regionId: 'BLK-PNC', latitude: -7.74342, longitude: 112.59487 },
+    { id: 'PNC-02', code: 'PNC-02', name: 'Camp 2 Lembah Kijang', type: 'persimpangan' as const, regionId: 'BLK-PNC', latitude: -7.75073, longitude: 112.59662 },
+    { id: 'SBR-04', code: 'SBR-04', name: 'Camp Lembah Lengkean', type: 'persimpangan' as const, regionId: 'BLK-SBR', latitude: -7.74586, longitude: 112.57974 },
+    { id: 'PNC-K1', code: 'PNC-K1', name: 'Puncak Kembar 1', type: 'persimpangan' as const, regionId: 'BLK-SBR', latitude: -7.74296, longitude: 112.57805 },
+    { id: 'PNC-K2', code: 'PNC-K2', name: 'Puncak Kembar 2', type: 'persimpangan' as const, regionId: 'BLK-SBR', latitude: -7.74980, longitude: 112.58143 },
+    { id: 'PNC-ARJ', code: 'PNC-ARJ', name: 'Puncak Arjuno', type: 'persimpangan' as const, regionId: 'BLK-PNC', latitude: -7.76454, longitude: 112.59292 },
+    { id: 'ISOLATED', code: 'ISO-01', name: 'Isolated Node', type: 'titik_pantau' as const, regionId: 'BLK-PNC', latitude: -7.79, longitude: 112.50 },
+  ];
+  for (const n of nodes) graph.addVertex(n);
+
+  graph.addEdge('TRT-00', 'TRT-01', 0.27);
+  graph.addEdge('TRT-01', 'TRT-02', 3.09);
+  graph.addEdge('TRT-02', 'PNC-01', 4.22);
+  graph.addEdge('PNC-01', 'PNC-02', 1.04);
+  graph.addEdge('PNC-01', 'PNC-K1', 2.32);
+  graph.addEdge('PNC-02', 'PNC-ARJ', 1.99);
+  graph.addEdge('PNC-02', 'PNC-K2', 2.10);
+  graph.addEdge('SBR-04', 'PNC-K1', 0.47);
+  graph.addEdge('SBR-04', 'PNC-K2', 0.60);
+  graph.addEdge('PNC-K2', 'PNC-ARJ', 2.59);
+
+  return graph;
+}
+
+describe('MinPriorityQueue (Binary Min-Heap)', () => {
+  it('extracts items in ascending priority order', () => {
+    const pq = new MinPriorityQueue<string>();
+    pq.enqueue('C', 5.4);
+    pq.enqueue('A', 1.2);
+    pq.enqueue('D', 8.9);
+    pq.enqueue('B', 2.5);
+
+    expect(pq.dequeue()?.value).toBe('A');
+    expect(pq.dequeue()?.value).toBe('B');
+    expect(pq.dequeue()?.value).toBe('C');
+    expect(pq.dequeue()?.value).toBe('D');
+    expect(pq.dequeue()).toBeNull();
+  });
+});
+
+describe('RouteGraph (Adjacency List + Dijkstra/BFS/DFS + Edge Blockade)', () => {
+  it('computes exact Tahura Raden Soerjo TRC response route (10.61 km, 5 hops)', () => {
+    const graph = buildArjunoGraph();
+    const res = graph.dijkstra('TRT-00', 'PNC-ARJ');
+
+    expect(res.found).toBe(true);
+    expect(res.path).toEqual(['TRT-00', 'TRT-01', 'TRT-02', 'PNC-01', 'PNC-02', 'PNC-ARJ']);
+    expect(res.totalDistanceKm).toBe(10.61);
+    expect(res.hopCount).toBe(5);
+  });
+
+  it('reroutes automatically to 13.56 km (7 hops) when PNC-01 <-> PNC-02 is blocked', () => {
+    const graph = buildArjunoGraph();
+    graph.toggleEdgeBlock('PNC-01', 'PNC-02', true);
+
+    const rerouted = graph.dijkstra('TRT-00', 'PNC-ARJ');
+    expect(rerouted.found).toBe(true);
+    expect(rerouted.path).toEqual([
+      'TRT-00',
+      'TRT-01',
+      'TRT-02',
+      'PNC-01',
+      'PNC-K1',
+      'SBR-04',
+      'PNC-K2',
+      'PNC-ARJ',
+    ]);
+    expect(rerouted.totalDistanceKm).toBe(13.56);
+    expect(rerouted.hopCount).toBe(7);
+
+    // Unblocking restores optimal route
+    graph.unblockAllEdges();
+    expect(graph.dijkstra('TRT-00', 'PNC-ARJ').totalDistanceKm).toBe(10.61);
+  });
+
+  it('handles disconnected graphs and total blockades safely with found: false', () => {
+    const graph = buildArjunoGraph();
+    expect(graph.dijkstra('TRT-00', 'ISOLATED').found).toBe(false);
+    expect(graph.bfs('TRT-00', 'ISOLATED').found).toBe(false);
+    expect(graph.dfs('TRT-00', 'ISOLATED').found).toBe(false);
+
+    graph.toggleEdgeBlock('TRT-00', 'TRT-01', true);
+    expect(graph.dijkstra('TRT-00', 'PNC-ARJ').found).toBe(false);
+  });
+
+  it('counts alternative simple paths and compares BFS/DFS/Dijkstra', () => {
+    const graph = buildArjunoGraph();
+    const comparison = graph.compareAlgorithms('TRT-00', 'PNC-ARJ');
+
+    expect(comparison.dijkstra.found).toBe(true);
+    expect(comparison.bfs.found).toBe(true);
+    expect(comparison.dfs.found).toBe(true);
+    expect(comparison.alternatives.count).toBeGreaterThanOrEqual(2);
+  });
+});

@@ -1,0 +1,16 @@
+# Example Caddyfile block to append to ~/caddy/Caddyfile on VPS (global-caddy)
+# Do NOT modify existing blocks (such as structura.azvylia.my.id).
+# Ensure global-caddy docker-compose.yml includes:
+#   extra_hosts:
+#     - "host.docker.internal:host-gateway"
+
+siagakarhutla.azvylia.my.id {
+    encode gzip zstd
+
+    reverse_proxy host.docker.internal:3001 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}

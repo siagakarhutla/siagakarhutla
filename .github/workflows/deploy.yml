@@ -1,0 +1,56 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy SiagaKarhutla Monorepo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH to VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: VPS_DEPLOY_PATH
+          script: |
+            set -euo pipefail
+
+            if [ -z "${VPS_DEPLOY_PATH:-}" ] || [ ! -d "$VPS_DEPLOY_PATH" ]; then
+              echo "ERROR: VPS_DEPLOY_PATH is missing or does not exist: ${VPS_DEPLOY_PATH:-<empty>}"
+              exit 1
+            fi
+
+            cd "$VPS_DEPLOY_PATH"
+            echo "==> Pulling latest main branch..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "==> Building frontend..."
+            cd "$VPS_DEPLOY_PATH/frontend"
+            npm ci
+            npm run build
+
+            echo "==> Building & migrating backend..."
+            cd "$VPS_DEPLOY_PATH/backend"
+            npm ci
+            npx prisma generate
+            npx prisma db push
+            npm run build
+
+            echo "==> Reloading PM2 single-instance process (fork mode)..."
+            cd "$VPS_DEPLOY_PATH"
+            if pm2 describe siagakarhutla-backend > /dev/null 2>&1; then
+              pm2 reload ecosystem.config.cjs --only siagakarhutla-backend --update-env
+            else
+              pm2 start ecosystem.config.cjs --only siagakarhutla-backend
+            fi
+            pm2 save
+
+            echo "==> Deployment completed successfully."
+        env:
+          VPS_DEPLOY_PATH: ${{ vars.VPS_DEPLOY_PATH }}
