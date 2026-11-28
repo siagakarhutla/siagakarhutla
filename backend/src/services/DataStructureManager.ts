@@ -27,6 +27,11 @@ class DataStructureManager {
   public readonly regionTree = new RegionTree();
   public readonly routeGraph = new RouteGraph();
 
+  private latestTelemetry = new Map<
+    string,
+    { tempC: number; smokePpm: number; humidityPct: number; soilMoisturePct: number }
+  >();
+
   private isHydrated = false;
 
   /** Deterministically rebuild all in-memory data structures from SQLite. */
@@ -615,6 +620,14 @@ class DataStructureManager {
     soilMoisturePct: number;
     description?: string;
   }) {
+    // Persist latest live telemetry reading in memory so safe/normal readings also reflect on Live Map
+    this.latestTelemetry.set(params.nodeId, {
+      tempC: params.tempC,
+      smokePpm: params.smokePpm,
+      humidityPct: params.humidityPct,
+      soilMoisturePct: params.soilMoisturePct,
+    });
+
     // Classify sensor packet into severity and operational status
     let severity: HotspotSeverity = 'rendah';
     let targetStatus: HotspotStatus = 'padam';
@@ -768,13 +781,14 @@ class DataStructureManager {
         }
       }
 
+      const latest = this.latestTelemetry.get(v.id);
       return {
         ...v,
         visualStatus,
-        tempC: activeHotspot?.tempC ?? s?.maxTempC ?? 24.5,
-        smokePpm: activeHotspot?.smokePpm ?? s?.maxSmokePpm ?? 35,
-        humidityPct: activeHotspot?.humidityPct ?? 68,
-        soilMoisturePct: activeHotspot?.soilMoisturePct ?? 64,
+        tempC: activeHotspot?.tempC ?? latest?.tempC ?? s?.maxTempC ?? 24.5,
+        smokePpm: activeHotspot?.smokePpm ?? latest?.smokePpm ?? s?.maxSmokePpm ?? 35,
+        humidityPct: activeHotspot?.humidityPct ?? latest?.humidityPct ?? 68,
+        soilMoisturePct: activeHotspot?.soilMoisturePct ?? latest?.soilMoisturePct ?? 64,
         activeHotspotId: activeHotspot?.id ?? null,
         activeHotspotStatus: activeHotspot?.status ?? null,
         severity: activeHotspot?.severity ?? null,

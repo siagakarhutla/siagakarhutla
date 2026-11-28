@@ -3,6 +3,8 @@ import {
   Cpu,
   Send,
   CheckCircle2,
+  AlertCircle,
+  MapPin,
   Thermometer,
   Wind,
   Droplets,
@@ -25,6 +27,8 @@ import {
 interface DeviceSchematicSimProps {
   nodes: MonitorNode[];
   initialNodeId?: string | null;
+  onSelectNode?: (nodeId: string) => void;
+  onJumpToMap?: (nodeId: string) => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -38,6 +42,8 @@ const TARGET_NORMAL = {
 export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
   nodes,
   initialNodeId,
+  onSelectNode,
+  onJumpToMap,
   onRefresh,
 }) => {
   const defaultNodeId = initialNodeId || nodes[0]?.id || 'LWG-03';
@@ -50,7 +56,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
   const [showPowerRails, setShowPowerRails] = useState(true);
   const [sending, setSending] = useState(false);
   const [extinguishPhase, setExtinguishPhase] = useState<ExtinguishPhase>('idle');
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const timersRef = useRef<number[]>([]);
 
@@ -122,11 +128,18 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
         }),
       });
       await onRefresh();
-      setFeedback(
-        `Paket telemetri JSON via LoRa Gateway berhasil dikirim untuk ${selectedNodeCode} dan tersinkron ke Peta Live.`,
-      );
+      setFeedback({
+        type: 'success',
+        message: `Paket telemetri JSON berhasil dikirim untuk ${selectedNodeCode} dan tersinkron ke Peta Live.`,
+      });
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Gagal mengirim paket telemetri.');
+      setFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Gagal mengirim telemetri (${err.message}). Pastikan server backend aktif.`
+            : 'Gagal mengirim paket telemetri.',
+      });
     } finally {
       setSending(false);
     }
@@ -178,11 +191,18 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
           body: JSON.stringify({ nodeId: selectedNodeId, preset: 'padam' }),
         });
         await onRefresh();
-        setFeedback(
-          `Tim TRC berhasil memadamkan titik api dan mendinginkan lahan pada ${selectedNodeCode}.`,
-        );
+        setFeedback({
+          type: 'success',
+          message: `Tim TRC berhasil memadamkan titik api dan mendinginkan lahan pada ${selectedNodeCode}.`,
+        });
       } catch (err) {
-        setFeedback(err instanceof Error ? err.message : 'Gagal menyinkronkan status pemadaman.');
+        setFeedback({
+          type: 'error',
+          message:
+            err instanceof Error
+              ? `Gagal menyinkronkan pemadaman (${err.message}).`
+              : 'Gagal menyinkronkan status pemadaman.',
+        });
       }
     }, 2600);
 
@@ -321,7 +341,10 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
           <select
             value={selectedNodeId}
             disabled={isExtinguishing}
-            onChange={(e) => setSelectedNodeId(e.target.value)}
+            onChange={(e) => {
+              setSelectedNodeId(e.target.value);
+              onSelectNode?.(e.target.value);
+            }}
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white disabled:opacity-60"
           >
             {nodes.map((n) => (
@@ -446,8 +469,30 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
         </div>
 
         {feedback && (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs text-emerald-900 font-medium flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> {feedback}
+          <div
+            className={`rounded-xl border px-3 py-2.5 text-xs font-medium flex items-start justify-between gap-2 ${
+              feedback.type === 'error'
+                ? 'bg-red-50 border-red-200 text-red-900'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {feedback.type === 'error' ? (
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              )}
+              <span>{feedback.message}</span>
+            </div>
+            {feedback.type === 'success' && onJumpToMap && (
+              <button
+                type="button"
+                onClick={() => onJumpToMap(selectedNodeId)}
+                className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+              >
+                <MapPin className="w-3 h-3" /> Lihat di Peta
+              </button>
+            )}
           </div>
         )}
 
