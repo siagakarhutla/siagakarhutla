@@ -26,6 +26,7 @@ export interface ActiveHotspotNodeData {
   tempC: number;
   smokePpm: number;
   humidityPct: number;
+  soilMoisturePct: number;
   assignedResponderId: string | null;
   assignedResponderName: string | null;
   lastCheckedAt: string;

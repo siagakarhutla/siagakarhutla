@@ -78,6 +78,7 @@ model Hotspot {
   tempC               Float         @default(28.0) @map("temp_c")
   smokePpm            Float         @default(45.0) @map("smoke_ppm")
   humidityPct         Float         @default(68.0) @map("humidity_pct")
+  soilMoisturePct     Float         @default(64.0) @map("soil_moisture_pct")
   description         String
   resolvedAt          DateTime?     @map("resolved_at")
   createdAt           DateTime      @default(now()) @map("created_at")

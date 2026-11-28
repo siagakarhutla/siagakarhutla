@@ -13,13 +13,14 @@ reportsRouter.get('/queue', requireAuth, (_req: AuthenticatedRequest, res: Respo
 /** POST /api/reports - Submit a new hotspot report (Reporter / Admin / Responder) */
 reportsRouter.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { nodeId, severity, description, tempC, smokePpm, humidityPct } = req.body as {
+    const { nodeId, severity, description, tempC, smokePpm, humidityPct, soilMoisturePct } = req.body as {
       nodeId?: string;
       severity?: HotspotSeverity;
       description?: string;
       tempC?: number;
       smokePpm?: number;
       humidityPct?: number;
+      soilMoisturePct?: number;
     };
 
     if (!nodeId || !severity || !description) {
@@ -34,6 +35,7 @@ reportsRouter.post('/', requireAuth, async (req: AuthenticatedRequest, res: Resp
       tempC,
       smokePpm,
       humidityPct,
+      soilMoisturePct,
       description,
     });
 

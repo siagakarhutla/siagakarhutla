@@ -41,7 +41,7 @@ Seluruh operasi antrean menggunakan kelas murni `ReportQueue` (*singly linked-no
 | Method | Endpoint | Akses | Body / Parameter | Deskripsi |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/reports/queue` | Login | — | Mengembalikan snapshot `ReportQueue` (`front`, `items`, `metrics`, `logs`). |
-| `POST` | `/api/reports` | Login | `{ nodeId, severity, description, tempC?, smokePpm?, humidityPct? }` | Menyimpan laporan ke SQLite (`menunggu`) lalu `enqueue` ke `ReportQueue`. |
+| `POST` | `/api/reports` | Login | `{ nodeId, severity, description, tempC?, smokePpm?, humidityPct?, soilMoisturePct? }` | Menyimpan laporan ke SQLite (`menunggu`) lalu `enqueue` ke `ReportQueue`. |
 | `POST` | `/api/reports/dequeue` | Admin, Responder | `{ assignedResponderId? }` | Memproses laporan paling depan (`FRONT`) secara FIFO, memperbarui DB, memasukkan ke `CircularHotspotLinkedList`, dan mencatat ke `ActivityUndoStack`. |
 | `POST` | `/api/reports/:id/verify` | Admin, Responder | `{ assignedResponderId? }` | Memverifikasi laporan tertentu dan menugaskan regu TRC. |
 | `DELETE` | `/api/reports/:id/cancel` | Admin | — | Membatalkan laporan berstatus `menunggu` dan mencatat metrik pembatalan. |
@@ -82,7 +82,7 @@ Menggunakan kelas `RouteGraph` (*Adjacency List*) dan `MinPriorityQueue` (*Binar
 
 | Method | Endpoint | Akses | Body / Parameter | Deskripsi |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/simulation/telemetry` | Admin, Responder | `{ nodeId, tempC, smokePpm, humidityPct, description? }` | Mengirim paket telemetri simulasi ESP32 + DHT22 + MQ-2/MQ-7 dan memperbarui status titik pantau. |
+| `POST` | `/api/simulation/telemetry` | Admin, Responder | `{ nodeId, tempC, smokePpm, humidityPct, soilMoisturePct, description? }` | Mengirim paket telemetri simulasi ESP32 + LoRa SX1278 + DHT22 + MQ-2/MQ-7 + Capacitive Soil Moisture v1.2 dan memperbarui status titik pantau. |
 | `POST` | `/api/simulation/quick-action` | Admin | `{ nodeId, preset }` | Preset 1-klik dari popup peta (`kebakaran`, `asap_tinggi`, `siaga`, `padam`). |
 | `POST` | `/api/simulation/tick` | Admin | — | Menjalankan 1 siklus pembaruan telemetri otomatis acak pada titik pantau. |
 

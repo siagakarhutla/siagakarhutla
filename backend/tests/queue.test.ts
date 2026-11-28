@@ -13,6 +13,7 @@ function makeReport(index: number): QueuedReport {
     tempC: 40 + index,
     smokePpm: 200 + index * 10,
     humidityPct: 35,
+    soilMoisturePct: 30,
     description: `Smoke report #${index}`,
     createdAt: new Date().toISOString(),
   };

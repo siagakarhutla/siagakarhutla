@@ -33,3 +33,175 @@
 .patrol-pulse {
   animation: pulseRing 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
+
+/* IoT Hardware Schematic animations */
+@keyframes iotDashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes iotBuzzerRipple {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes iotLoraWave {
+  0% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0.15;
+  }
+}
+
+.iot-data-flow {
+  stroke-dasharray: 5 7;
+  animation: iotDashFlow 1.2s linear infinite;
+}
+
+.iot-data-flow-fast {
+  stroke-dasharray: 6 6;
+  animation: iotDashFlow 0.45s linear infinite;
+}
+
+.iot-buzzer-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: iotBuzzerRipple 1.2s ease-out infinite;
+}
+
+.iot-lora-wave {
+  animation: iotLoraWave 1.6s ease-in-out infinite;
+}
+
+/* Terrain Simulation Diorama animations */
+@keyframes simFlameFlicker {
+  0%,
+  100% {
+    transform: scaleY(1) scaleX(1) skewX(-1deg);
+  }
+  33% {
+    transform: scaleY(1.08) scaleX(0.95) skewX(2deg);
+  }
+  66% {
+    transform: scaleY(0.94) scaleX(1.04) skewX(-2deg);
+  }
+}
+
+@keyframes simEmberRise {
+  0% {
+    transform: translateY(0px) translateX(0px);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(-48px) translateX(10px);
+    opacity: 0;
+  }
+}
+
+@keyframes simSmokeDrift {
+  0% {
+    transform: translate(0px, 0px) scale(0.92);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate(14px, -22px) scale(1.08);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate(30px, -46px) scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes simHeatShimmer {
+  0%,
+  100% {
+    transform: translateY(0px) scaleX(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translateY(-8px) scaleX(1.05);
+    opacity: 0.65;
+  }
+}
+
+@keyframes simDewFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(5px);
+    opacity: 0.85;
+  }
+}
+
+@keyframes simWaterFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes simSteamRise {
+  0% {
+    transform: translateY(0px) scale(0.75);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-38px) scale(1.35);
+    opacity: 0;
+  }
+}
+
+.sim-flame {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: simFlameFlicker 0.65s ease-in-out infinite;
+}
+
+.sim-flame-alt {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: simFlameFlicker 0.52s ease-in-out infinite reverse;
+}
+
+.sim-ember {
+  animation: simEmberRise 1.6s ease-out infinite;
+}
+
+.sim-smoke {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: simSmokeDrift 3.6s ease-out infinite;
+}
+
+.sim-heat-wave {
+  animation: simHeatShimmer 2s ease-in-out infinite;
+}
+
+.sim-dew {
+  animation: simDewFloat 2.8s ease-in-out infinite;
+}
+
+.sim-water-stream {
+  stroke-dasharray: 9 5;
+  animation: simWaterFlow 0.35s linear infinite;
+}
+
+.sim-steam {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: simSteamRise 1.4s ease-out infinite;
+}

@@ -403,7 +403,7 @@ export const MapView: React.FC<MapViewProps> = ({
                       <div className="font-bold text-slate-900 text-sm">
                         {node.code} — {node.name}
                       </div>
-                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                      <div className="grid grid-cols-2 gap-1.5 text-center">
                         <div className="rounded bg-red-50 p-1.5">
                           <div className="text-[10px] text-slate-500">Suhu</div>
                           <div className="font-bold text-red-700">{node.tempC}°C</div>
@@ -413,8 +413,12 @@ export const MapView: React.FC<MapViewProps> = ({
                           <div className="font-bold text-amber-800">{node.smokePpm} ppm</div>
                         </div>
                         <div className="rounded bg-sky-50 p-1.5">
-                          <div className="text-[10px] text-slate-500">Kelembapan</div>
+                          <div className="text-[10px] text-slate-500">Kel. Udara</div>
                           <div className="font-bold text-sky-700">{node.humidityPct}%</div>
+                        </div>
+                        <div className="rounded bg-emerald-50 p-1.5">
+                          <div className="text-[10px] text-slate-500">Kel. Tanah</div>
+                          <div className="font-bold text-emerald-700">{node.soilMoisturePct}%</div>
                         </div>
                       </div>
 
