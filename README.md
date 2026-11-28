@@ -48,7 +48,7 @@ Seluruh struktur data dibangun sebagai *Abstract Data Type* (ADT) eksplisit di m
 3. **Tim Reaksi Cepat (`responder`):** Antarmuka ringkas beraksen oranye/amber, kinerja harian, kartu tugas bernomor dengan perbandingan rute Dijkstra/BFS/DFS, tombol cepat Sudah Dipadamkan, dan rotasi patroli.
 4. **Admin / Pusat Komando (`admin`):** Ringkasan KPI & antrean laporan FIFO + Command Center 5 Tab dengan *two-way live sync*:
    - **Tab 1 – Peta Live View:** Layer Status/Suhu/Asap, auto-simulasi, animasi armada TRC, penanda kursor patroli, uji sensor cepat di popup, dan tombol Undo cepat.
-   - **Tab 2 – Perangkat & Simulasi:** Skematik interaktif virtual ESP32 + DHT22 + MQ-2/MQ-7, preset skenario 1-klik, dan slider real-time.
+   - **Tab 2 – Perangkat & Simulasi:** Skematik interaktif virtual ESP32 + DHT22 + MQ-2/MQ-7 + Capacitive Soil Moisture v1.2 + LoRa SX1278, diorama lahan interaktif, preset skenario 1-klik, dan 4 slider real-time.
    - **Tab 3 – Titik Pantau / Posko:** Grid 28 node yang dapat dicari dan disaring.
    - **Tab 4 – Inspektor Struktur Data:** *Summary pill bar* + panel uji interaktif seluruh 6 struktur data lengkap dengan `stepCount`, `executionTimeMs` (`performance.now()`), dan kanvas graf klik-blokade.
    - **Tab 5 – Cara Kerja:** Alur 6 langkah sistem dan tabel pemetaan kompleksitas Big-O.

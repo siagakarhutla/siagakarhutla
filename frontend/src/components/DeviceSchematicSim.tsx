@@ -71,19 +71,23 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
     };
   }, []);
 
-  // Sync sliders with the selected node's current live telemetry when switching nodes
-  useEffect(() => {
-    if (extinguishPhase !== 'idle') return;
-    const current = nodes.find((n) => n.id === selectedNodeId);
-    if (current) {
-      setTempC(Number(current.tempC.toFixed(1)));
-      setSmokePpm(Math.round(current.smokePpm));
-      setHumidityPct(Math.round(current.humidityPct));
-      setSoilMoisturePct(Math.round(current.soilMoisturePct ?? 64));
-    }
-  }, [selectedNodeId, nodes.length]);
-
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
+
+  // Sync sliders with the selected node's live telemetry when switching nodes or after refresh
+  useEffect(() => {
+    if (extinguishPhase !== 'idle' || !selectedNode) return;
+    setTempC(Number(selectedNode.tempC.toFixed(1)));
+    setSmokePpm(Math.round(selectedNode.smokePpm));
+    setHumidityPct(Math.round(selectedNode.humidityPct));
+    setSoilMoisturePct(Math.round(selectedNode.soilMoisturePct));
+  }, [
+    selectedNodeId,
+    selectedNode?.tempC,
+    selectedNode?.smokePpm,
+    selectedNode?.humidityPct,
+    selectedNode?.soilMoisturePct,
+    extinguishPhase,
+  ]);
   const selectedNodeCode = selectedNode?.code ?? selectedNodeId;
   const selectedNodeName = selectedNode?.name ?? 'Titik Pantau';
   const isExtinguishing = extinguishPhase !== 'idle';

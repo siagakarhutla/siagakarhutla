@@ -125,18 +125,20 @@ adminDsRouter.post(
         return;
       }
 
-      await prisma.region.create({
-        data: { id: id.trim().toUpperCase(), name: name.trim(), level, parentId },
-      });
-
-      const ok = dsManager.regionTree.addChild(
-        parentId,
-        new RegionTreeNode(id.trim().toUpperCase(), name.trim(), level),
-      );
-      if (!ok) {
+      const normalizedId = id.trim().toUpperCase();
+      const parentNode = dsManager.regionTree.findNode(parentId);
+      if (!parentNode) {
         res.status(404).json({ error: 'Simpul induk tidak ditemukan pada RegionTree.' });
         return;
       }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.region.create({
+          data: { id: normalizedId, name: name.trim(), level, parentId },
+        });
+      });
+
+      dsManager.regionTree.addChild(parentId, new RegionTreeNode(normalizedId, name.trim(), level));
 
       const summaries = await dsManager.buildNodeSummaries();
       res.status(201).json({ tree: dsManager.regionTree.toJSON(summaries) });
@@ -146,7 +148,7 @@ adminDsRouter.post(
   },
 );
 
-/** DELETE /api/admin-ds/tree/node/:id - Remove a custom leaf region node */
+/** DELETE /api/admin-ds/tree/node/:id - Remove a custom leaf region node safely */
 adminDsRouter.delete(
   '/tree/node/:id',
   requireAuth,
@@ -158,7 +160,31 @@ adminDsRouter.delete(
         res.status(400).json({ error: 'Simpul akar Provinsi tidak dapat dihapus.' });
         return;
       }
-      await prisma.region.delete({ where: { id: targetId } });
+
+      const existing = await prisma.region.findUnique({
+        where: { id: targetId },
+        include: {
+          _count: { select: { children: true, nodes: true } },
+        },
+      });
+
+      if (!existing) {
+        res.status(404).json({ error: `Simpul wilayah ${targetId} tidak ditemukan.` });
+        return;
+      }
+
+      if (existing._count.children > 0 || existing._count.nodes > 0) {
+        res.status(400).json({
+          error:
+            'Hanya simpul daun kosong tanpa sub-wilayah atau titik pantau yang dapat dihapus agar RegionTree dan RouteGraph tetap sinkron.',
+        });
+        return;
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.region.delete({ where: { id: targetId } });
+      });
+
       dsManager.regionTree.removeNode(targetId);
       const summaries = await dsManager.buildNodeSummaries();
       res.json({ tree: dsManager.regionTree.toJSON(summaries) });

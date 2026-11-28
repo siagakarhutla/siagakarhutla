@@ -3,6 +3,7 @@ import {
   Thermometer,
   Wind,
   Droplets,
+  Sprout,
   Send,
   Calendar as CalendarIcon,
   CheckCircle2,
@@ -68,12 +69,32 @@ export const ReporterDashboard: React.FC = () => {
   }, []);
 
   const areaGauge = useMemo(() => {
-    if (nodes.length === 0) return { maxTemp: 26, maxSmoke: 40, minHum: 65, level: 'Aman' };
+    if (nodes.length === 0) {
+      return { maxTemp: 26, maxSmoke: 40, minHum: 65, minSoil: 64, level: 'Aman' };
+    }
     const maxTemp = Math.max(...nodes.map((n) => n.tempC));
     const maxSmoke = Math.max(...nodes.map((n) => n.smokePpm));
     const minHum = Math.min(...nodes.map((n) => n.humidityPct));
-    const level = maxTemp >= 50 || maxSmoke >= 350 ? 'Awas / Kebakaran' : maxTemp >= 38 ? 'Siaga' : 'Aman';
-    return { maxTemp: Number(maxTemp.toFixed(1)), maxSmoke: Math.round(maxSmoke), minHum: Math.round(minHum), level };
+    const minSoil = Math.min(...nodes.map((n) => n.soilMoisturePct));
+    const hasFire = nodes.some((n) => n.tempC >= 50 || n.smokePpm >= 350);
+    const hasHighSmoke = nodes.some((n) => n.tempC >= 38 || n.smokePpm >= 180);
+    const hasAlert = nodes.some(
+      (n) => n.tempC >= 33 || n.smokePpm >= 110 || (n.soilMoisturePct <= 25 && n.tempC >= 30),
+    );
+    const level = hasFire
+      ? 'Awas / Kebakaran'
+      : hasHighSmoke
+      ? 'Asap Tinggi / Waspada'
+      : hasAlert
+      ? 'Siaga'
+      : 'Aman';
+    return {
+      maxTemp: Number(maxTemp.toFixed(1)),
+      maxSmoke: Math.round(maxSmoke),
+      minHum: Math.round(minHum),
+      minSoil: Math.round(minSoil),
+      level,
+    };
   }, [nodes]);
 
   // Monthly calendar days for current month
@@ -172,7 +193,7 @@ export const ReporterDashboard: React.FC = () => {
         )}
 
         {/* Area Condition Gauge */}
-        <section className="grid sm:grid-cols-4 gap-4">
+        <section className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="rounded-2xl bg-white border border-slate-200 p-4">
             <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" /> Status Siaga Kawasan
@@ -206,11 +227,20 @@ export const ReporterDashboard: React.FC = () => {
           </div>
           <div className="rounded-2xl bg-white border border-slate-200 p-4">
             <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-              <Droplets className="w-4 h-4 text-sky-600" /> Kelembapan Terendah
+              <Droplets className="w-4 h-4 text-sky-600" /> Kelembapan Udara Min
             </div>
             <div className="mt-2 text-2xl font-bold text-slate-900">{areaGauge.minHum}%</div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
               <div className="h-full bg-sky-500" style={{ width: `${areaGauge.minHum}%` }} />
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white border border-slate-200 p-4">
+            <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+              <Sprout className="w-4 h-4 text-emerald-600" /> Kelembapan Tanah Min
+            </div>
+            <div className="mt-2 text-2xl font-bold text-slate-900">{areaGauge.minSoil}%</div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+              <div className="h-full bg-emerald-500" style={{ width: `${areaGauge.minSoil}%` }} />
             </div>
           </div>
         </section>

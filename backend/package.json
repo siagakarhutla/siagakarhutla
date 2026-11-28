@@ -13,7 +13,7 @@
     "test:watch": "vitest",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
-    "prisma:migrate": "prisma migrate dev",
+    "prisma:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
     "prisma:seed": "tsx prisma/seed.ts"
   },
   "prisma": {
