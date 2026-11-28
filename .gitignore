@@ -1,5 +1,7 @@
-# Local private context document
+# Local Private Project Files (DO NOT COMMIT)
 konteks_proyek_siagakarhutla.md
+PR_MESSAGE.md
+sync-clean.sh
 
 # Dependencies
 node_modules/
