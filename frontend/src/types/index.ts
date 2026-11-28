@@ -23,6 +23,7 @@ export interface MonitorNode {
   tempC: number;
   smokePpm: number;
   humidityPct: number;
+  soilMoisturePct: number;
   activeHotspotId: string | null;
   activeHotspotStatus: HotspotStatus | null;
   severity: HotspotSeverity | null;
@@ -49,6 +50,7 @@ export interface HotspotRecord {
   tempC: number;
   smokePpm: number;
   humidityPct: number;
+  soilMoisturePct: number;
   description: string;
   resolvedAt: string | null;
   createdAt: string;
@@ -98,6 +100,7 @@ export interface QueuedReportItem {
   tempC: number;
   smokePpm: number;
   humidityPct: number;
+  soilMoisturePct: number;
   description: string;
   createdAt: string;
 }
@@ -124,6 +127,7 @@ export interface PatrolNodeItem {
   tempC: number;
   smokePpm: number;
   humidityPct: number;
+  soilMoisturePct: number;
   assignedResponderId: string | null;
   assignedResponderName: string | null;
   lastCheckedAt: string;

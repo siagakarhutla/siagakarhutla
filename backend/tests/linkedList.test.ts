@@ -15,6 +15,7 @@ function makeHotspot(id: string, code: string): ActiveHotspotNodeData {
     tempC: 45,
     smokePpm: 250,
     humidityPct: 30,
+    soilMoisturePct: 26,
     assignedResponderId: null,
     assignedResponderName: null,
     lastCheckedAt: new Date().toISOString(),

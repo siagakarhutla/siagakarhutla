@@ -1,67 +1,115 @@
-import React, { useState } from 'react';
-import { Cpu, Send, CheckCircle2, Thermometer, Wind, Droplets, Radio } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Cpu,
+  Send,
+  CheckCircle2,
+  AlertCircle,
+  MapPin,
+  Thermometer,
+  Wind,
+  Droplets,
+  Sprout,
+  Radio,
+  Flame,
+} from 'lucide-react';
 import { MonitorNode } from '../types';
 import { apiRequest } from '../lib/api';
+import {
+  IoTHardwareSchematic,
+  IOT_COMPONENT_SPECS,
+  IoTComponentKey,
+} from './IoTHardwareSchematic';
+import {
+  TerrainSimulationDiorama,
+  ExtinguishPhase,
+} from './TerrainSimulationDiorama';
 
 interface DeviceSchematicSimProps {
   nodes: MonitorNode[];
   initialNodeId?: string | null;
+  onSelectNode?: (nodeId: string) => void;
+  onJumpToMap?: (nodeId: string) => void;
   onRefresh: () => Promise<void>;
 }
 
-const COMPONENT_INFO: Record<string, { title: string; pins: string; desc: string }> = {
-  esp32: {
-    title: 'ESP32-WROOM-32 (Mikrokontroler Utama)',
-    pins: 'Wi-Fi / LoRa Gateway • 3.3V Logic • ADC1 & GPIO',
-    desc: 'Membaca data analog/digital dari sensor DHT22 dan MQ-2/MQ-7, mengemas payload JSON telemetri, dan mengirimkannya ke endpoint POST /api/simulation/telemetry.',
-  },
-  dht22: {
-    title: 'DHT22 / AM2302 (Sensor Suhu & Kelembapan)',
-    pins: 'VCC → 3.3V | DATA → GPIO4 (Pull-up 10kΩ) | GND → GND',
-    desc: 'Mengukur suhu udara permukaan (°C) dan kelembapan relatif (%). Suhu ≥ 50°C atau kelembapan rendah memicu status kebakaran/siaga.',
-  },
-  mq2: {
-    title: 'MQ-2 / MQ-7 (Sensor Gas Asap & Karbon Monoksida)',
-    pins: 'VCC → 5V | AOUT → GPIO34 (ADC1_CH6) | GND → GND',
-    desc: 'Mendeteksi konsentrasi asap dan gas CO (ppm). Nilai ≥ 180 ppm memicu peringatan Asap Tinggi dan ≥ 350 ppm memicu status Kebakaran.',
-  },
-  oled: {
-    title: 'OLED SSD1306 & Buzzer Alarm Lapangan',
-    pins: 'SDA → GPIO21 | SCL → GPIO22 | BUZZER → GPIO18',
-    desc: 'Menampilkan pembacaan lokal di posko/titik pantau dan membunyikan alarm lokal saat ambang batas darurat terlampaui.',
-  },
+const TARGET_NORMAL = {
+  tempC: 24.6,
+  smokePpm: 38,
+  humidityPct: 70,
+  soilMoisturePct: 72,
 };
 
 export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
   nodes,
   initialNodeId,
+  onSelectNode,
+  onJumpToMap,
   onRefresh,
 }) => {
-  const [selectedNodeId, setSelectedNodeId] = useState(initialNodeId || nodes[0]?.id || 'LWG-03');
+  const defaultNodeId = initialNodeId || nodes[0]?.id || 'LWG-03';
+  const [selectedNodeId, setSelectedNodeId] = useState(defaultNodeId);
   const [tempC, setTempC] = useState(28);
   const [smokePpm, setSmokePpm] = useState(55);
   const [humidityPct, setHumidityPct] = useState(64);
-  const [activeComp, setActiveComp] = useState<string>('esp32');
+  const [soilMoisturePct, setSoilMoisturePct] = useState(62);
+  const [activeComp, setActiveComp] = useState<IoTComponentKey>('esp32');
+  const [showPowerRails, setShowPowerRails] = useState(true);
   const [sending, setSending] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [extinguishPhase, setExtinguishPhase] = useState<ExtinguishPhase>('idle');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const timersRef = useRef<number[]>([]);
+
+  const clearScheduledTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => {
+      clearScheduledTimers();
+    };
+  }, []);
+
+  // Sync sliders with the selected node's current live telemetry when switching nodes
+  useEffect(() => {
+    if (extinguishPhase !== 'idle') return;
+    const current = nodes.find((n) => n.id === selectedNodeId);
+    if (current) {
+      setTempC(Number(current.tempC.toFixed(1)));
+      setSmokePpm(Math.round(current.smokePpm));
+      setHumidityPct(Math.round(current.humidityPct));
+      setSoilMoisturePct(Math.round(current.soilMoisturePct ?? 64));
+    }
+  }, [selectedNodeId, nodes.length]);
+
+  const selectedNode = nodes.find((n) => n.id === selectedNodeId);
+  const selectedNodeCode = selectedNode?.code ?? selectedNodeId;
+  const selectedNodeName = selectedNode?.name ?? 'Titik Pantau';
+  const isExtinguishing = extinguishPhase !== 'idle';
 
   const applyPreset = (preset: 'normal' | 'siaga' | 'kebakaran' | 'asap') => {
+    if (isExtinguishing) return;
     if (preset === 'normal') {
       setTempC(25.2);
       setSmokePpm(40);
       setHumidityPct(70);
+      setSoilMoisturePct(72);
     } else if (preset === 'siaga') {
       setTempC(35.8);
       setSmokePpm(135);
       setHumidityPct(44);
+      setSoilMoisturePct(38);
     } else if (preset === 'kebakaran') {
-      setTempC(62.4);
-      setSmokePpm(460);
+      setTempC(64.5);
+      setSmokePpm(475);
       setHumidityPct(18);
+      setSoilMoisturePct(14);
     } else {
       setTempC(41.5);
       setSmokePpm(310);
       setHumidityPct(32);
+      setSoilMoisturePct(28);
     }
   };
 
@@ -71,15 +119,99 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
     try {
       await apiRequest('/simulation/telemetry', {
         method: 'POST',
-        body: JSON.stringify({ nodeId: selectedNodeId, tempC, smokePpm, humidityPct }),
+        body: JSON.stringify({
+          nodeId: selectedNodeId,
+          tempC,
+          smokePpm,
+          humidityPct,
+          soilMoisturePct,
+        }),
       });
       await onRefresh();
-      setFeedback(`Paket telemetri JSON berhasil dikirim untuk ${selectedNodeId} dan tersinkron ke Peta Live.`);
+      setFeedback({
+        type: 'success',
+        message: `Paket telemetri JSON berhasil dikirim untuk ${selectedNodeCode} dan tersinkron ke Peta Live.`,
+      });
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Gagal mengirim paket telemetri.');
+      setFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Gagal mengirim telemetri (${err.message}). Pastikan server backend aktif.`
+            : 'Gagal mengirim paket telemetri.',
+      });
     } finally {
       setSending(false);
     }
+  };
+
+  const handleSimulateExtinguish = () => {
+    if (isExtinguishing || sending) return;
+    clearScheduledTimers();
+    setFeedback(null);
+
+    const startTemp = tempC;
+    const startSmoke = smokePpm;
+    const startHum = humidityPct;
+    const startSoil = soilMoisturePct;
+
+    // Phase 1: TRC foot responder walks in from trail edge
+    setExtinguishPhase('approaching');
+
+    // Phase 2: Spray water & smoothly cool parameters down to Normal/Aman
+    const sprayTimer = window.setTimeout(() => {
+      setExtinguishPhase('spraying');
+      const totalSteps = 16;
+      let step = 0;
+
+      const stepInterval = window.setInterval(() => {
+        step += 1;
+        const progress = Math.min(1, step / totalSteps);
+        setTempC(Number((startTemp + (TARGET_NORMAL.tempC - startTemp) * progress).toFixed(1)));
+        setSmokePpm(Math.round(startSmoke + (TARGET_NORMAL.smokePpm - startSmoke) * progress));
+        setHumidityPct(Math.round(startHum + (TARGET_NORMAL.humidityPct - startHum) * progress));
+        setSoilMoisturePct(
+          Math.round(startSoil + (TARGET_NORMAL.soilMoisturePct - startSoil) * progress),
+        );
+
+        if (step >= totalSteps) {
+          window.clearInterval(stepInterval);
+        }
+      }, 100);
+
+      timersRef.current.push(stepInterval);
+    }, 850);
+
+    // Phase 3: Steam dissipates & sync normalized state to backend
+    const coolingTimer = window.setTimeout(async () => {
+      setExtinguishPhase('cooling');
+      try {
+        await apiRequest('/simulation/quick-action', {
+          method: 'POST',
+          body: JSON.stringify({ nodeId: selectedNodeId, preset: 'padam' }),
+        });
+        await onRefresh();
+        setFeedback({
+          type: 'success',
+          message: `Tim TRC berhasil memadamkan titik api dan mendinginkan lahan pada ${selectedNodeCode}.`,
+        });
+      } catch (err) {
+        setFeedback({
+          type: 'error',
+          message:
+            err instanceof Error
+              ? `Gagal menyinkronkan pemadaman (${err.message}).`
+              : 'Gagal menyinkronkan status pemadaman.',
+        });
+      }
+    }, 2600);
+
+    // Phase 4: Finish animation cleanly
+    const finishTimer = window.setTimeout(() => {
+      setExtinguishPhase('idle');
+    }, 3550);
+
+    timersRef.current.push(sprayTimer, coolingTimer, finishTimer);
   };
 
   const predictedLevel =
@@ -87,142 +219,93 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
       ? { label: 'KEBAKARAN (Tinggi)', cls: 'bg-red-600 text-white' }
       : tempC >= 38 || smokePpm >= 180
       ? { label: 'ASAP TINGGI (Sedang)', cls: 'bg-amber-500 text-white' }
-      : tempC >= 33 || smokePpm >= 110
+      : tempC >= 33 || smokePpm >= 110 || (soilMoisturePct <= 25 && tempC >= 30)
       ? { label: 'SIAGA (Rendah)', cls: 'bg-yellow-500 text-slate-900' }
       : { label: 'NORMAL / AMAN', cls: 'bg-emerald-600 text-white' };
 
-  const compDetail = COMPONENT_INFO[activeComp];
+  const compDetail = IOT_COMPONENT_SPECS[activeComp];
 
   return (
-    <div className="grid lg:grid-cols-12 gap-6">
-      {/* Left: Interactive Virtual Hardware Schematic */}
+    <div className="grid lg:grid-cols-12 gap-6 items-start">
+      {/* Left: Realistic Interactive Virtual Hardware Schematic */}
       <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-emerald-700" /> Skematik Node Sensor Karhutla Virtual (ESP32)
+              <Cpu className="w-5 h-5 text-emerald-700" /> Skematik Node Sensor Karhutla Virtual (ESP32 + LoRa)
             </h2>
             <p className="text-xs text-slate-500">
-              Klik komponen pada skematik untuk melihat jalur pin dan cara kerjanya tanpa perangkat IoT fisik.
+              Klik tiap komponen perangkat keras pada papan skematik untuk melihat jalur pin dan cara kerjanya.
             </p>
           </div>
-          <span className={`px-3 py-1 rounded-full text-xs font-bold ${predictedLevel.cls}`}>
-            {predictedLevel.label}
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPowerRails((prev) => !prev)}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                showPowerRails
+                  ? 'bg-slate-900 text-amber-300 border-slate-700'
+                  : 'bg-slate-100 text-slate-600 border-slate-300'
+              }`}
+            >
+              {showPowerRails ? 'Jalur Daya: Tampil' : 'Jalur Daya: Sembunyi'}
+            </button>
+            <span className={`px-3 py-1 rounded-full text-xs font-bold ${predictedLevel.cls}`}>
+              {predictedLevel.label}
+            </span>
+          </div>
         </div>
 
-        {/* Interactive SVG Wiring Diagram */}
-        <div className="rounded-2xl bg-slate-950 p-4 border border-slate-800 overflow-x-auto">
-          <svg viewBox="0 0 640 270" className="w-full h-auto min-w-[520px]">
-            {/* Wiring lines */}
-            <line x1="160" y1="70" x2="255" y2="115" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="5 3" />
-            <line x1="160" y1="195" x2="255" y2="155" stroke="#f59e0b" strokeWidth="2.5" strokeDasharray="5 3" />
-            <line x1="395" y1="135" x2="475" y2="135" stroke="#34d399" strokeWidth="2.5" />
+        {/* Wokwi-style Precision Pin-to-Pin Hardware Schematic */}
+        <IoTHardwareSchematic
+          selectedNodeCode={selectedNodeCode}
+          tempC={tempC}
+          smokePpm={smokePpm}
+          humidityPct={humidityPct}
+          soilMoisturePct={soilMoisturePct}
+          activeComp={activeComp}
+          onSelectComp={setActiveComp}
+          isTransmitting={sending}
+          showPowerRails={showPowerRails}
+        />
 
-            {/* Pin labels */}
-            <text x="175" y="78" fill="#7dd3fc" fontSize="10" fontFamily="monospace">GPIO4 (DATA)</text>
-            <text x="172" y="196" fill="#fcd34d" fontSize="10" fontFamily="monospace">GPIO34 (ADC1)</text>
-            <text x="404" y="126" fill="#6ee7b7" fontSize="10" fontFamily="monospace">I2C / GPIO18</text>
-
-            {/* DHT22 */}
-            <g className="cursor-pointer" onClick={() => setActiveComp('dht22')}>
-              <rect
-                x="24"
-                y="32"
-                width="136"
-                height="76"
-                rx="12"
-                fill={activeComp === 'dht22' ? '#0c4a6e' : '#1e293b'}
-                stroke={activeComp === 'dht22' ? '#38bdf8' : '#475569'}
-                strokeWidth="2"
-              />
-              <text x="40" y="58" fill="#ffffff" fontSize="12" fontWeight="bold">Sensor DHT22</text>
-              <text x="40" y="76" fill="#7dd3fc" fontSize="11" fontFamily="monospace">
-                {tempC}°C | RH {humidityPct}%
-              </text>
-              <text x="40" y="94" fill="#94a3b8" fontSize="10">Suhu &amp; Kelembapan</text>
-            </g>
-
-            {/* MQ-2/MQ-7 */}
-            <g className="cursor-pointer" onClick={() => setActiveComp('mq2')}>
-              <rect
-                x="24"
-                y="156"
-                width="136"
-                height="76"
-                rx="12"
-                fill={activeComp === 'mq2' ? '#78350f' : '#1e293b'}
-                stroke={activeComp === 'mq2' ? '#f59e0b' : '#475569'}
-                strokeWidth="2"
-              />
-              <text x="40" y="182" fill="#ffffff" fontSize="12" fontWeight="bold">Sensor MQ-2/7</text>
-              <text x="40" y="200" fill="#fcd34d" fontSize="11" fontFamily="monospace">
-                CO: {smokePpm} ppm
-              </text>
-              <text x="40" y="218" fill="#94a3b8" fontSize="10">Gas Asap &amp; CO</text>
-            </g>
-
-            {/* ESP32 Core */}
-            <g className="cursor-pointer" onClick={() => setActiveComp('esp32')}>
-              <rect
-                x="255"
-                y="70"
-                width="140"
-                height="130"
-                rx="14"
-                fill={activeComp === 'esp32' ? '#064e3b' : '#0f172a'}
-                stroke={activeComp === 'esp32' ? '#34d399' : '#64748b'}
-                strokeWidth="2.5"
-              />
-              <text x="275" y="102" fill="#ffffff" fontSize="13" fontWeight="bold">ESP32-WROOM</text>
-              <text x="275" y="122" fill="#6ee7b7" fontSize="10" fontFamily="monospace">Wi-Fi / HTTP POST</text>
-              <text x="275" y="142" fill="#cbd5e1" fontSize="10" fontFamily="monospace">Node: {selectedNodeId}</text>
-              <rect x="275" y="156" width="100" height="24" rx="6" fill="#059669" />
-              <text x="290" y="172" fill="#ffffff" fontSize="10" fontWeight="bold">JSON Telemetry</text>
-            </g>
-
-            {/* OLED + Buzzer */}
-            <g className="cursor-pointer" onClick={() => setActiveComp('oled')}>
-              <rect
-                x="475"
-                y="84"
-                width="140"
-                height="102"
-                rx="12"
-                fill={activeComp === 'oled' ? '#451a03' : '#1e293b'}
-                stroke={activeComp === 'oled' ? '#fb923c' : '#475569'}
-                strokeWidth="2"
-              />
-              <text x="492" y="110" fill="#ffffff" fontSize="12" fontWeight="bold">OLED + Buzzer</text>
-              <text x="492" y="132" fill="#fdba74" fontSize="10" fontFamily="monospace">
-                Status: {tempC >= 50 || smokePpm >= 350 ? 'ALARM ON' : 'STANDBY'}
-              </text>
-              <text x="492" y="152" fill="#94a3b8" fontSize="10">SSD1306 Display</text>
-              <text x="492" y="168" fill="#94a3b8" fontSize="10">Piezoelectric Alarm</text>
-            </g>
-          </svg>
-        </div>
-
-        {/* Selected Component Explanation */}
-        <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 text-xs space-y-1">
-          <div className="font-bold text-emerald-950">{compDetail.title}</div>
+        {/* Selected Component Technical Detail Card */}
+        <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 text-xs space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-emerald-950">{compDetail.title}</div>
+            <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
+              {compDetail.roleBadge}
+            </span>
+          </div>
           <div className="font-mono text-[11px] text-emerald-800">{compDetail.pins}</div>
-          <p className="text-slate-700 leading-relaxed pt-1">{compDetail.desc}</p>
+          <p className="text-slate-700 leading-relaxed pt-0.5">{compDetail.desc}</p>
+          <div className="pt-2 flex flex-wrap gap-1.5">
+            {compDetail.connections.map((conn, idx) => (
+              <span
+                key={`conn-${idx}`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[10px] font-semibold ${conn.colorClass}`}
+              >
+                {conn.from} → {conn.to} <span className="opacity-75">({conn.signal})</span>
+              </span>
+            ))}
+          </div>
         </div>
 
-        {/* Live JSON Packet Preview */}
+        {/* Live JSON Telemetry Packet Preview */}
         <div className="rounded-xl bg-slate-900 text-emerald-300 p-3.5 font-mono text-[11px] overflow-x-auto">
           <div className="text-slate-400 mb-1 flex items-center gap-1.5">
-            <Radio className="w-3.5 h-3.5 text-emerald-400" /> Preview Paket JSON Telemetri:
+            <Radio className="w-3.5 h-3.5 text-emerald-400" /> Preview Paket JSON Telemetri (LoRa → Gateway Posko):
           </div>
           <pre>
             {JSON.stringify(
               {
                 device: 'ESP32-WROOM-32',
+                gateway: 'LoRa SX1278 (433MHz)',
                 nodeId: selectedNodeId,
                 tempC,
                 smokePpm,
                 humidityPct,
+                soilMoisturePct,
               },
               null,
               2,
@@ -231,19 +314,38 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
         </div>
       </div>
 
-      {/* Right: 1-Click Scenario Presets & Real-Time Sliders */}
-      <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-5">
+      {/* Right: Terrain Diorama Animation (Top) + Controls & 4 Real-Time Sliders (Bottom) */}
+      <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <div>
-          <h3 className="text-base font-bold text-slate-900">Kontrol Simulasi &amp; Preset Skenario</h3>
-          <p className="text-xs text-slate-500">Pilih titik pantau, atur parameter sensor, dan kirim ke server.</p>
+          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <Flame className="w-4 h-4 text-orange-600" /> Simulasi Visual Lahan &amp; Kontrol Sensor
+          </h3>
+          <p className="text-xs text-slate-500">
+            Geser 4 parameter sensor untuk melihat perubahan tanah, udara, kabut asap, dan api secara langsung.
+          </p>
         </div>
+
+        {/* Interactive Terrain Cross-Section & TRC Extinguishing Animation */}
+        <TerrainSimulationDiorama
+          nodeCode={selectedNodeCode}
+          nodeName={selectedNodeName}
+          tempC={tempC}
+          smokePpm={smokePpm}
+          humidityPct={humidityPct}
+          soilMoisturePct={soilMoisturePct}
+          extinguishPhase={extinguishPhase}
+        />
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">Titik Pantau Target</label>
           <select
             value={selectedNodeId}
-            onChange={(e) => setSelectedNodeId(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+            disabled={isExtinguishing}
+            onChange={(e) => {
+              setSelectedNodeId(e.target.value);
+              onSelectNode?.(e.target.value);
+            }}
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white disabled:opacity-60"
           >
             {nodes.map((n) => (
               <option key={n.id} value={n.id}>
@@ -258,44 +360,50 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => applyPreset('normal')}
-              className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold"
+              disabled={isExtinguishing}
+              className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 border border-emerald-300 text-emerald-900 text-xs font-bold"
             >
               Normal / Aman
             </button>
             <button
               onClick={() => applyPreset('siaga')}
-              className="py-2 px-3 rounded-xl bg-yellow-50 hover:bg-yellow-100 border border-yellow-300 text-yellow-900 text-xs font-bold"
+              disabled={isExtinguishing}
+              className="py-2 px-3 rounded-xl bg-yellow-50 hover:bg-yellow-100 disabled:opacity-50 border border-yellow-300 text-yellow-900 text-xs font-bold"
             >
               Siaga
             </button>
             <button
               onClick={() => applyPreset('asap')}
-              className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold"
+              disabled={isExtinguishing}
+              className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 disabled:opacity-50 border border-amber-300 text-amber-900 text-xs font-bold"
             >
               Asap Tebal
             </button>
             <button
               onClick={() => applyPreset('kebakaran')}
-              className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 border border-red-300 text-red-900 text-xs font-bold"
+              disabled={isExtinguishing}
+              className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 disabled:opacity-50 border border-red-300 text-red-900 text-xs font-bold"
             >
               Kebakaran Aktif
             </button>
           </div>
         </div>
 
-        <div className="space-y-4">
+        {/* 4 Independent Real-Time Sliders */}
+        <div className="space-y-3.5">
           <div>
             <div className="flex justify-between text-xs font-semibold mb-1">
-              <span className="flex items-center gap-1 text-red-700">
-                <Thermometer className="w-3.5 h-3.5" /> Suhu Permukaan
+              <span className="flex items-center gap-1.5 text-red-700">
+                <Thermometer className="w-3.5 h-3.5" /> Suhu Permukaan (DHT22)
               </span>
-              <span className="font-mono">{tempC}°C</span>
+              <span className="font-mono">{tempC.toFixed(1)}°C</span>
             </div>
             <input
               type="range"
               min={15}
               max={85}
               step={0.5}
+              disabled={isExtinguishing}
               value={tempC}
               onChange={(e) => setTempC(Number(e.target.value))}
               className="w-full accent-red-600"
@@ -304,8 +412,8 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
 
           <div>
             <div className="flex justify-between text-xs font-semibold mb-1">
-              <span className="flex items-center gap-1 text-amber-700">
-                <Wind className="w-3.5 h-3.5" /> Kadar Gas Asap / CO
+              <span className="flex items-center gap-1.5 text-amber-700">
+                <Wind className="w-3.5 h-3.5" /> Kadar Gas Asap / CO (MQ-2/7)
               </span>
               <span className="font-mono">{smokePpm} ppm</span>
             </div>
@@ -314,6 +422,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
               min={10}
               max={600}
               step={5}
+              disabled={isExtinguishing}
               value={smokePpm}
               onChange={(e) => setSmokePpm(Number(e.target.value))}
               className="w-full accent-amber-500"
@@ -322,8 +431,8 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
 
           <div>
             <div className="flex justify-between text-xs font-semibold mb-1">
-              <span className="flex items-center gap-1 text-sky-700">
-                <Droplets className="w-3.5 h-3.5" /> Kelembapan Lahan
+              <span className="flex items-center gap-1.5 text-sky-700">
+                <Droplets className="w-3.5 h-3.5" /> Kelembapan Udara (DHT22)
               </span>
               <span className="font-mono">{humidityPct}%</span>
             </div>
@@ -332,40 +441,76 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
               min={10}
               max={95}
               step={1}
+              disabled={isExtinguishing}
               value={humidityPct}
               onChange={(e) => setHumidityPct(Number(e.target.value))}
               className="w-full accent-sky-600"
             />
           </div>
+
+          <div>
+            <div className="flex justify-between text-xs font-semibold mb-1">
+              <span className="flex items-center gap-1.5 text-emerald-700">
+                <Sprout className="w-3.5 h-3.5" /> Kelembapan Tanah (Soil Sensor)
+              </span>
+              <span className="font-mono">{soilMoisturePct}%</span>
+            </div>
+            <input
+              type="range"
+              min={10}
+              max={95}
+              step={1}
+              disabled={isExtinguishing}
+              value={soilMoisturePct}
+              onChange={(e) => setSoilMoisturePct(Number(e.target.value))}
+              className="w-full accent-emerald-600"
+            />
+          </div>
         </div>
 
         {feedback && (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs text-emerald-900 font-medium flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> {feedback}
+          <div
+            className={`rounded-xl border px-3 py-2.5 text-xs font-medium flex items-start justify-between gap-2 ${
+              feedback.type === 'error'
+                ? 'bg-red-50 border-red-200 text-red-900'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {feedback.type === 'error' ? (
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              )}
+              <span>{feedback.message}</span>
+            </div>
+            {feedback.type === 'success' && onJumpToMap && (
+              <button
+                type="button"
+                onClick={() => onJumpToMap(selectedNodeId)}
+                className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+              >
+                <MapPin className="w-3 h-3" /> Lihat di Peta
+              </button>
+            )}
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5 pt-2">
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             onClick={handleSendTelemetry}
-            disabled={sending}
+            disabled={sending || isExtinguishing}
             className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold"
           >
             <Send className="w-3.5 h-3.5" /> {sending ? 'Mengirim...' : 'Kirim Paket Telemetri'}
           </button>
           <button
-            onClick={async () => {
-              applyPreset('normal');
-              await apiRequest('/simulation/quick-action', {
-                method: 'POST',
-                body: JSON.stringify({ nodeId: selectedNodeId, preset: 'padam' }),
-              });
-              await onRefresh();
-              setFeedback(`Simulasi pemadaman selesai untuk ${selectedNodeId}.`);
-            }}
-            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+            onClick={handleSimulateExtinguish}
+            disabled={sending || isExtinguishing}
+            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold"
           >
-            <CheckCircle2 className="w-3.5 h-3.5" /> Simulasi Pemadaman
+            <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+            {isExtinguishing ? 'Memadamkan...' : 'Simulasi Pemadaman'}
           </button>
         </div>
       </div>

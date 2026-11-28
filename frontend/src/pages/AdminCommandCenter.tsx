@@ -149,6 +149,11 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
               <DeviceSchematicSim
                 nodes={snapshot.nodes}
                 initialNodeId={simNodeId}
+                onSelectNode={(nodeId) => setSimNodeId(nodeId)}
+                onJumpToMap={(nodeId) => {
+                  setFocusedNodeId(nodeId);
+                  setActiveTab('map');
+                }}
                 onRefresh={loadSnapshot}
               />
             )}

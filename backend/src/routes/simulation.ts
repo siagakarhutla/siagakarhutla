@@ -4,23 +4,32 @@ import { dsManager } from '../services/DataStructureManager.js';
 
 export const simulationRouter = Router();
 
-/** POST /api/simulation/telemetry - Send simulated ESP32 + DHT22 + MQ-2/MQ-7 telemetry packet */
+/** POST /api/simulation/telemetry - Send simulated ESP32 + LoRa + DHT22 + MQ-2/MQ-7 + Soil Moisture telemetry packet */
 simulationRouter.post(
   '/telemetry',
   requireAuth,
   requireRole('admin', 'responder'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const { nodeId, tempC, smokePpm, humidityPct, description } = req.body as {
+      const { nodeId, tempC, smokePpm, humidityPct, soilMoisturePct, description } = req.body as {
         nodeId?: string;
         tempC?: number;
         smokePpm?: number;
         humidityPct?: number;
+        soilMoisturePct?: number;
         description?: string;
       };
 
-      if (!nodeId || tempC === undefined || smokePpm === undefined || humidityPct === undefined) {
-        res.status(400).json({ error: 'nodeId, tempC, smokePpm, dan humidityPct wajib diisi.' });
+      if (
+        !nodeId ||
+        tempC === undefined ||
+        smokePpm === undefined ||
+        humidityPct === undefined ||
+        soilMoisturePct === undefined
+      ) {
+        res.status(400).json({
+          error: 'nodeId, tempC, smokePpm, humidityPct, dan soilMoisturePct wajib diisi.',
+        });
         return;
       }
 
@@ -31,17 +40,20 @@ simulationRouter.post(
         tempC: Number(tempC),
         smokePpm: Number(smokePpm),
         humidityPct: Number(humidityPct),
+        soilMoisturePct: Number(soilMoisturePct),
         description,
       });
 
       res.json({
         packet: {
           device: 'ESP32-WROOM-32',
-          sensors: ['DHT22', 'MQ-2/MQ-7'],
+          gateway: 'LoRa SX1278 (433MHz)',
+          sensors: ['DHT22', 'MQ-2/MQ-7', 'Capacitive Soil Moisture v1.2'],
           nodeId,
           tempC: Number(tempC),
           smokePpm: Number(smokePpm),
           humidityPct: Number(humidityPct),
+          soilMoisturePct: Number(soilMoisturePct),
           timestamp: new Date().toISOString(),
         },
         result,
@@ -71,10 +83,10 @@ simulationRouter.post(
       }
 
       const presets = {
-        kebakaran: { tempC: 61.5, smokePpm: 455, humidityPct: 19, description: 'Simulasi uji cepat: Kebakaran aktif terdeteksi.' },
-        asap_tinggi: { tempC: 42.8, smokePpm: 285, humidityPct: 33, description: 'Simulasi uji cepat: Asap tebal / CO tinggi.' },
-        siaga: { tempC: 35.4, smokePpm: 130, humidityPct: 44, description: 'Simulasi uji cepat: Peningkatan suhu status siaga.' },
-        padam: { tempC: 24.6, smokePpm: 38, humidityPct: 70, description: 'Normalisasi sensor: Kondisi kembali aman/padam.' },
+        kebakaran: { tempC: 61.5, smokePpm: 455, humidityPct: 19, soilMoisturePct: 16, description: 'Simulasi uji cepat: Kebakaran aktif terdeteksi.' },
+        asap_tinggi: { tempC: 42.8, smokePpm: 285, humidityPct: 33, soilMoisturePct: 29, description: 'Simulasi uji cepat: Asap tebal / CO tinggi.' },
+        siaga: { tempC: 35.4, smokePpm: 130, humidityPct: 44, soilMoisturePct: 40, description: 'Simulasi uji cepat: Peningkatan suhu status siaga.' },
+        padam: { tempC: 24.6, smokePpm: 38, humidityPct: 70, soilMoisturePct: 72, description: 'Normalisasi sensor: Kondisi kembali aman/padam.' },
       };
 
       const cfg = presets[preset];
@@ -106,15 +118,18 @@ simulationRouter.post(
       let tempC = 25 + Math.random() * 5;
       let smokePpm = 35 + Math.random() * 40;
       let humidityPct = 60 + Math.random() * 15;
+      let soilMoisturePct = 58 + Math.random() * 18;
 
       if (roll > 0.72) {
         tempC = 51 + Math.random() * 14;
         smokePpm = 360 + Math.random() * 120;
         humidityPct = 18 + Math.random() * 10;
+        soilMoisturePct = 12 + Math.random() * 10;
       } else if (roll > 0.45) {
         tempC = 39 + Math.random() * 9;
         smokePpm = 190 + Math.random() * 130;
         humidityPct = 30 + Math.random() * 12;
+        soilMoisturePct = 24 + Math.random() * 12;
       }
 
       const result = await dsManager.applySensorTelemetry({
@@ -124,6 +139,7 @@ simulationRouter.post(
         tempC: Number(tempC.toFixed(1)),
         smokePpm: Math.round(smokePpm),
         humidityPct: Math.round(humidityPct),
+        soilMoisturePct: Math.round(soilMoisturePct),
         description: `Auto-tick simulasi telemetri pada ${target.code} (${target.name}).`,
       });
 
@@ -132,6 +148,7 @@ simulationRouter.post(
         tempC: Number(tempC.toFixed(1)),
         smokePpm: Math.round(smokePpm),
         humidityPct: Math.round(humidityPct),
+        soilMoisturePct: Math.round(soilMoisturePct),
         result,
       });
     } catch (error) {

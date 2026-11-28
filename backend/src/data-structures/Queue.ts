@@ -20,6 +20,7 @@ export interface QueuedReport {
   tempC: number;
   smokePpm: number;
   humidityPct: number;
+  soilMoisturePct: number;
   description: string;
   createdAt: string;
 }

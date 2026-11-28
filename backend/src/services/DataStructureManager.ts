@@ -27,6 +27,11 @@ class DataStructureManager {
   public readonly regionTree = new RegionTree();
   public readonly routeGraph = new RouteGraph();
 
+  private latestTelemetry = new Map<
+    string,
+    { tempC: number; smokePpm: number; humidityPct: number; soilMoisturePct: number }
+  >();
+
   private isHydrated = false;
 
   /** Deterministically rebuild all in-memory data structures from SQLite. */
@@ -108,6 +113,7 @@ class DataStructureManager {
           tempC: h.tempC,
           smokePpm: h.smokePpm,
           humidityPct: h.humidityPct,
+          soilMoisturePct: h.soilMoisturePct,
           description: h.description,
           createdAt: h.createdAt.toISOString(),
         },
@@ -174,6 +180,7 @@ class DataStructureManager {
     tempC: number;
     smokePpm: number;
     humidityPct: number;
+    soilMoisturePct: number;
     assignedResponderId: string | null;
     updatedAt: Date;
     node: { code: string; name: string; regionId: string; latitude: number; longitude: number };
@@ -192,6 +199,7 @@ class DataStructureManager {
       tempC: h.tempC,
       smokePpm: h.smokePpm,
       humidityPct: h.humidityPct,
+      soilMoisturePct: h.soilMoisturePct,
       assignedResponderId: h.assignedResponderId,
       assignedResponderName: h.assignedResponder?.name ?? null,
       lastCheckedAt: h.updatedAt.toISOString(),
@@ -250,11 +258,13 @@ class DataStructureManager {
     tempC?: number;
     smokePpm?: number;
     humidityPct?: number;
+    soilMoisturePct?: number;
     description: string;
   }) {
     const defaultTemp = params.severity === 'tinggi' ? 56 : params.severity === 'sedang' ? 42 : 34;
     const defaultSmoke = params.severity === 'tinggi' ? 390 : params.severity === 'sedang' ? 220 : 120;
     const defaultHum = params.severity === 'tinggi' ? 22 : params.severity === 'sedang' ? 36 : 48;
+    const defaultSoil = params.severity === 'tinggi' ? 18 : params.severity === 'sedang' ? 32 : 45;
 
     const created = await prisma.$transaction(async (tx) => {
       return tx.hotspot.create({
@@ -266,6 +276,7 @@ class DataStructureManager {
           tempC: params.tempC ?? defaultTemp,
           smokePpm: params.smokePpm ?? defaultSmoke,
           humidityPct: params.humidityPct ?? defaultHum,
+          soilMoisturePct: params.soilMoisturePct ?? defaultSoil,
           description: params.description,
         },
         include: { node: true, reporter: true },
@@ -283,6 +294,7 @@ class DataStructureManager {
       tempC: created.tempC,
       smokePpm: created.smokePpm,
       humidityPct: created.humidityPct,
+      soilMoisturePct: created.soilMoisturePct,
       description: created.description,
       createdAt: created.createdAt.toISOString(),
     });
@@ -350,6 +362,7 @@ class DataStructureManager {
     tempC?: number;
     smokePpm?: number;
     humidityPct?: number;
+    soilMoisturePct?: number;
     actionType?: string;
   }) {
     const existing = await prisma.hotspot.findUnique({
@@ -373,6 +386,8 @@ class DataStructureManager {
           tempC: params.tempC ?? (params.newStatus === 'padam' ? 25.0 : existing.tempC),
           smokePpm: params.smokePpm ?? (params.newStatus === 'padam' ? 40 : existing.smokePpm),
           humidityPct: params.humidityPct ?? (params.newStatus === 'padam' ? 68 : existing.humidityPct),
+          soilMoisturePct:
+            params.soilMoisturePct ?? (params.newStatus === 'padam' ? 70 : existing.soilMoisturePct),
           resolvedAt: params.newStatus === 'padam' ? new Date() : null,
         },
         include: { node: true, assignedResponder: true },
@@ -487,6 +502,7 @@ class DataStructureManager {
           tempC: updated.tempC,
           smokePpm: updated.smokePpm,
           humidityPct: updated.humidityPct,
+          soilMoisturePct: updated.soilMoisturePct,
           description: updated.description,
           createdAt: updated.createdAt.toISOString(),
         });
@@ -601,8 +617,17 @@ class DataStructureManager {
     tempC: number;
     smokePpm: number;
     humidityPct: number;
+    soilMoisturePct: number;
     description?: string;
   }) {
+    // Persist latest live telemetry reading in memory so safe/normal readings also reflect on Live Map
+    this.latestTelemetry.set(params.nodeId, {
+      tempC: params.tempC,
+      smokePpm: params.smokePpm,
+      humidityPct: params.humidityPct,
+      soilMoisturePct: params.soilMoisturePct,
+    });
+
     // Classify sensor packet into severity and operational status
     let severity: HotspotSeverity = 'rendah';
     let targetStatus: HotspotStatus = 'padam';
@@ -613,7 +638,7 @@ class DataStructureManager {
     } else if (params.tempC >= 38 || params.smokePpm >= 180) {
       severity = 'sedang';
       targetStatus = 'aktif';
-    } else if (params.tempC >= 33 || params.smokePpm >= 110) {
+    } else if (params.tempC >= 33 || params.smokePpm >= 110 || (params.soilMoisturePct <= 25 && params.tempC >= 30)) {
       severity = 'rendah';
       targetStatus = 'menunggu';
     }
@@ -634,13 +659,21 @@ class DataStructureManager {
         tempC: params.tempC,
         smokePpm: params.smokePpm,
         humidityPct: params.humidityPct,
+        soilMoisturePct: params.soilMoisturePct,
         actionType: 'SENSOR_TELEMETRY',
       });
     }
 
     // If normal/safe and no active hotspot, just return telemetry summary
     if (targetStatus === 'padam') {
-      return { hotspot: null, status: 'aman', tempC: params.tempC, smokePpm: params.smokePpm, humidityPct: params.humidityPct };
+      return {
+        hotspot: null,
+        status: 'aman',
+        tempC: params.tempC,
+        smokePpm: params.smokePpm,
+        humidityPct: params.humidityPct,
+        soilMoisturePct: params.soilMoisturePct,
+      };
     }
 
     const { created, log } = await prisma.$transaction(async (tx) => {
@@ -653,9 +686,10 @@ class DataStructureManager {
           tempC: params.tempC,
           smokePpm: params.smokePpm,
           humidityPct: params.humidityPct,
+          soilMoisturePct: params.soilMoisturePct,
           description:
             params.description ??
-            `Telemetri sensor ESP32: Suhu ${params.tempC}°C, Asap/CO ${params.smokePpm} ppm, Kelembapan ${params.humidityPct}%.`,
+            `Telemetri sensor ESP32 + LoRa: Suhu ${params.tempC}°C, Asap/CO ${params.smokePpm} ppm, Kelembapan Udara ${params.humidityPct}%, Kelembapan Tanah ${params.soilMoisturePct}%.`,
         },
         include: { node: true, reporter: true, assignedResponder: true },
       });
@@ -684,6 +718,7 @@ class DataStructureManager {
         tempC: created.tempC,
         smokePpm: created.smokePpm,
         humidityPct: created.humidityPct,
+        soilMoisturePct: created.soilMoisturePct,
         description: created.description,
         createdAt: created.createdAt.toISOString(),
       });
@@ -746,12 +781,14 @@ class DataStructureManager {
         }
       }
 
+      const latest = this.latestTelemetry.get(v.id);
       return {
         ...v,
         visualStatus,
-        tempC: activeHotspot?.tempC ?? s?.maxTempC ?? 24.5,
-        smokePpm: activeHotspot?.smokePpm ?? s?.maxSmokePpm ?? 35,
-        humidityPct: activeHotspot?.humidityPct ?? 68,
+        tempC: activeHotspot?.tempC ?? latest?.tempC ?? s?.maxTempC ?? 24.5,
+        smokePpm: activeHotspot?.smokePpm ?? latest?.smokePpm ?? s?.maxSmokePpm ?? 35,
+        humidityPct: activeHotspot?.humidityPct ?? latest?.humidityPct ?? 68,
+        soilMoisturePct: activeHotspot?.soilMoisturePct ?? latest?.soilMoisturePct ?? 64,
         activeHotspotId: activeHotspot?.id ?? null,
         activeHotspotStatus: activeHotspot?.status ?? null,
         severity: activeHotspot?.severity ?? null,
