@@ -47,6 +47,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
   const [humidityPct, setHumidityPct] = useState(64);
   const [soilMoisturePct, setSoilMoisturePct] = useState(62);
   const [activeComp, setActiveComp] = useState<IoTComponentKey>('esp32');
+  const [showPowerRails, setShowPowerRails] = useState(true);
   const [sending, setSending] = useState(false);
   const [extinguishPhase, setExtinguishPhase] = useState<ExtinguishPhase>('idle');
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -217,12 +218,25 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
               Klik tiap komponen perangkat keras pada papan skematik untuk melihat jalur pin dan cara kerjanya.
             </p>
           </div>
-          <span className={`px-3 py-1 rounded-full text-xs font-bold ${predictedLevel.cls}`}>
-            {predictedLevel.label}
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPowerRails((prev) => !prev)}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                showPowerRails
+                  ? 'bg-slate-900 text-amber-300 border-slate-700'
+                  : 'bg-slate-100 text-slate-600 border-slate-300'
+              }`}
+            >
+              {showPowerRails ? 'Jalur Daya: Tampil' : 'Jalur Daya: Sembunyi'}
+            </button>
+            <span className={`px-3 py-1 rounded-full text-xs font-bold ${predictedLevel.cls}`}>
+              {predictedLevel.label}
+            </span>
+          </div>
         </div>
 
-        {/* Realistic Interactive Hardware SVG */}
+        {/* Wokwi-style Precision Pin-to-Pin Hardware Schematic */}
         <IoTHardwareSchematic
           selectedNodeCode={selectedNodeCode}
           tempC={tempC}
@@ -232,6 +246,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
           activeComp={activeComp}
           onSelectComp={setActiveComp}
           isTransmitting={sending}
+          showPowerRails={showPowerRails}
         />
 
         {/* Selected Component Technical Detail Card */}
@@ -244,6 +259,16 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
           </div>
           <div className="font-mono text-[11px] text-emerald-800">{compDetail.pins}</div>
           <p className="text-slate-700 leading-relaxed pt-0.5">{compDetail.desc}</p>
+          <div className="pt-2 flex flex-wrap gap-1.5">
+            {compDetail.connections.map((conn, idx) => (
+              <span
+                key={`conn-${idx}`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[10px] font-semibold ${conn.colorClass}`}
+              >
+                {conn.from} → {conn.to} <span className="opacity-75">({conn.signal})</span>
+              </span>
+            ))}
+          </div>
         </div>
 
         {/* Live JSON Telemetry Packet Preview */}
