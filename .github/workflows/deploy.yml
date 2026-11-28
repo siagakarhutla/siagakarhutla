@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      reset_db:
+        description: 'Force reset SQLite database & re-seed (for breaking schema changes)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   deploy:
@@ -16,7 +22,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          envs: VPS_DEPLOY_PATH
+          envs: VPS_DEPLOY_PATH,RESET_DB
           script: |
             set -euo pipefail
 
@@ -35,17 +41,30 @@ jobs:
             npm ci
             npm run build
 
-            echo "==> Building & migrating backend..."
+            echo "==> Building & syncing backend database..."
             cd "$VPS_DEPLOY_PATH/backend"
             npm ci
             npx prisma generate
-            npx prisma db push
+
+            if [ "${RESET_DB:-false}" = "true" ]; then
+              echo "==> Stopping PM2 before force-resetting SQLite database..."
+              pm2 stop siagakarhutla-backend || true
+              npx prisma db push --force-reset
+              npx prisma db seed
+            else
+              npx prisma db push --accept-data-loss
+            fi
+
             npm run build
 
             echo "==> Reloading PM2 single-instance process (fork mode)..."
             cd "$VPS_DEPLOY_PATH"
             if pm2 describe siagakarhutla-backend > /dev/null 2>&1; then
-              pm2 reload ecosystem.config.cjs --only siagakarhutla-backend --update-env
+              if [ "${RESET_DB:-false}" = "true" ]; then
+                pm2 restart ecosystem.config.cjs --only siagakarhutla-backend --update-env
+              else
+                pm2 reload ecosystem.config.cjs --only siagakarhutla-backend --update-env
+              fi
             else
               pm2 start ecosystem.config.cjs --only siagakarhutla-backend
             fi
@@ -54,3 +73,4 @@ jobs:
             echo "==> Deployment completed successfully."
         env:
           VPS_DEPLOY_PATH: ${{ vars.VPS_DEPLOY_PATH }}
+          RESET_DB: ${{ inputs.reset_db || false }}
