@@ -11,7 +11,7 @@ export interface AuthUser {
   assignedPostId: string | null;
 }
 
-export interface MonitorNode {
+export interface GraphVertex {
   id: string;
   code: string;
   name: string;
@@ -19,6 +19,9 @@ export interface MonitorNode {
   regionId: string;
   latitude: number;
   longitude: number;
+}
+
+export interface MonitorNode extends GraphVertex {
   visualStatus: NodeVisualStatus;
   tempC: number;
   smokePpm: number;
@@ -86,6 +89,16 @@ export interface ActivitySnapshotItem {
   actionType: string;
   prevStatus: string | null;
   newStatus: string;
+  prevSeverity?: string;
+  newSeverity?: string;
+  prevTempC?: number;
+  newTempC?: number;
+  prevSmokePpm?: number;
+  newSmokePpm?: number;
+  prevHumidityPct?: number;
+  newHumidityPct?: number;
+  prevSoilMoisturePct?: number;
+  newSoilMoisturePct?: number;
   timestamp: string;
 }
 
@@ -238,7 +251,7 @@ export interface FullSystemSnapshot {
     vertexCount: number;
     edgeCount: number;
     blockedEdgeCount: number;
-    vertices: MonitorNode[];
+    vertices: GraphVertex[];
     edges: GraphEdge[];
     adjacencyList: Record<
       string,

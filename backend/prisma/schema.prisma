@@ -93,16 +93,26 @@ model Hotspot {
 }
 
 model ActivityLog {
-  id         String   @id @default(cuid())
-  hotspotId  String   @map("hotspot_id")
-  actorId    String   @map("actor_id")
-  actionType String   @map("action_type")
-  prevStatus String?  @map("prev_status")
-  newStatus  String   @map("new_status")
-  createdAt  DateTime @default(now()) @map("created_at")
+  id                  String   @id @default(cuid())
+  hotspotId           String   @map("hotspot_id")
+  actorId             String   @map("actor_id")
+  actionType          String   @map("action_type")
+  prevStatus          String?  @map("prev_status")
+  newStatus           String   @map("new_status")
+  prevSeverity        String?  @map("prev_severity")
+  newSeverity         String?  @map("new_severity")
+  prevTempC           Float?   @map("prev_temp_c")
+  newTempC            Float?   @map("new_temp_c")
+  prevSmokePpm        Float?   @map("prev_smoke_ppm")
+  newSmokePpm         Float?   @map("new_smoke_ppm")
+  prevHumidityPct     Float?   @map("prev_humidity_pct")
+  newHumidityPct      Float?   @map("new_humidity_pct")
+  prevSoilMoisturePct Float?   @map("prev_soil_moisture_pct")
+  newSoilMoisturePct  Float?   @map("new_soil_moisture_pct")
+  createdAt           DateTime @default(now()) @map("created_at")
 
-  hotspot    Hotspot  @relation(fields: [hotspotId], references: [id], onDelete: Cascade)
-  actor      User     @relation("ActorLogs", fields: [actorId], references: [id])
+  hotspot             Hotspot  @relation(fields: [hotspotId], references: [id], onDelete: Cascade)
+  actor               User     @relation("ActorLogs", fields: [actorId], references: [id])
 
   @@map("activity_logs")
 }

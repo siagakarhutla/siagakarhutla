@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, MapPin, Cpu, Thermometer, Wind } from 'lucide-react';
+import { Search, MapPin, Cpu, Thermometer, Wind, Droplets, Sprout } from 'lucide-react';
 import { MonitorNode, NodeVisualStatus } from '../types';
 
 interface MonitorNodesTabProps {
@@ -96,6 +96,14 @@ export const MonitorNodesTab: React.FC<MonitorNodesTabProps> = ({
                 <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 flex items-center gap-1.5">
                   <Wind className="w-3.5 h-3.5 text-amber-600" />
                   <span className="font-semibold">{n.smokePpm} ppm</span>
+                </div>
+                <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 flex items-center gap-1.5">
+                  <Droplets className="w-3.5 h-3.5 text-sky-600" />
+                  <span className="font-semibold">Udara {n.humidityPct}%</span>
+                </div>
+                <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 flex items-center gap-1.5">
+                  <Sprout className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="font-semibold">Tanah {n.soilMoisturePct}%</span>
                 </div>
               </div>
             </div>

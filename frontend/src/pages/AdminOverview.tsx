@@ -239,6 +239,8 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onOpenCommandCente
                   <th className="py-2 pr-3">Status</th>
                   <th className="py-2 pr-3">Suhu</th>
                   <th className="py-2 pr-3">Asap/CO</th>
+                  <th className="py-2 pr-3">Kel. Udara</th>
+                  <th className="py-2 pr-3">Kel. Tanah</th>
                   <th className="py-2">Koordinat WGS84</th>
                 </tr>
               </thead>
@@ -267,6 +269,8 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onOpenCommandCente
                     </td>
                     <td className="py-2 pr-3">{n.tempC}°C</td>
                     <td className="py-2 pr-3">{n.smokePpm} ppm</td>
+                    <td className="py-2 pr-3 text-sky-700 font-medium">{n.humidityPct}%</td>
+                    <td className="py-2 pr-3 text-emerald-700 font-medium">{n.soilMoisturePct}%</td>
                     <td className="py-2 font-mono text-[11px] text-slate-500">
                       {n.latitude.toFixed(5)}, {n.longitude.toFixed(5)}
                     </td>

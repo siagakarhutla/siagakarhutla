@@ -450,7 +450,7 @@ export class RegionTree {
           activeCount: active,
           waitingCount: waiting,
           maxSeverity: s?.maxSeverity ?? null,
-          maxTempC: s?.maxTempC ?? 24,
+          maxTempC: s?.maxTempC ?? 24.5,
           maxSmokePpm: s?.maxSmokePpm ?? 35,
         };
       });

@@ -28,6 +28,8 @@ export interface ActivitySnapshot {
   newSmokePpm?: number;
   prevHumidityPct?: number;
   newHumidityPct?: number;
+  prevSoilMoisturePct?: number;
+  newSoilMoisturePct?: number;
   timestamp: string;
 }
 
@@ -193,6 +195,11 @@ export class ActivityUndoStack {
 
   public redoSize(): number {
     return this.redoStack.size();
+  }
+
+  /** Clear only the redo stack (used after deterministic startup replay). */
+  public clearRedo(): void {
+    this.redoStack.clear();
   }
 
   public clear(): OperationMetrics {

@@ -397,6 +397,9 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
                   </div>
                   <div className="font-semibold text-slate-800 mt-1">{item.nodeName}</div>
                   <div className="text-[11px] text-slate-500 capitalize">Keparahan: {item.severity}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-1">
+                    {item.tempC}°C • {item.smokePpm} ppm • Tanah {item.soilMoisturePct}%
+                  </div>
                 </div>
                 {idx < snapshot.queue.items.length - 1 && <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />}
               </React.Fragment>
@@ -520,7 +523,10 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
                     </div>
                   </div>
                   <div className="font-semibold text-slate-800 mt-1">{node.nodeName}</div>
-                  <div className="text-[10px] text-slate-500 mt-1">
+                  <div className="text-[10px] text-slate-600 font-mono mt-0.5">
+                    {node.tempC}°C • {node.smokePpm} ppm • Tanah {node.soilMoisturePct}%
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">
                     Dicek: {new Date(node.lastCheckedAt).toLocaleTimeString('id-ID')}
                   </div>
                 </button>

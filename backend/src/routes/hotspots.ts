@@ -37,17 +37,21 @@ hotspotsRouter.get('/nodes', requireAuth, async (_req: AuthenticatedRequest, res
   });
 });
 
-/** PATCH /api/hotspots/:id/status - Update hotspot status or assign responder */
+/** PATCH /api/hotspots/:id/status - Update hotspot status, responder, severity, or sensor telemetry */
 hotspotsRouter.patch(
   '/:id/status',
   requireAuth,
   requireRole('admin', 'responder'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const { status, assignedResponderId, severity } = req.body as {
+      const { status, assignedResponderId, severity, tempC, smokePpm, humidityPct, soilMoisturePct } = req.body as {
         status?: HotspotStatus;
         assignedResponderId?: string | null;
         severity?: HotspotSeverity;
+        tempC?: number;
+        smokePpm?: number;
+        humidityPct?: number;
+        soilMoisturePct?: number;
       };
 
       if (!status) {
@@ -62,6 +66,10 @@ hotspotsRouter.patch(
         newStatus: status,
         assignedResponderId,
         severity,
+        tempC: tempC !== undefined ? Number(tempC) : undefined,
+        smokePpm: smokePpm !== undefined ? Number(smokePpm) : undefined,
+        humidityPct: humidityPct !== undefined ? Number(humidityPct) : undefined,
+        soilMoisturePct: soilMoisturePct !== undefined ? Number(soilMoisturePct) : undefined,
         actionType: status === 'padam' ? 'EXTINGUISH_HOTSPOT' : 'STATUS_CHANGE',
       });
 

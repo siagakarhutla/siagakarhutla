@@ -7,7 +7,8 @@
  *  - Every state mutation succeeds inside a Prisma SQLite transaction FIRST
  *    before mutating any in-memory structure.
  *  - On server startup, `hydrateDataStructures()` rebuilds all in-memory
- *    structures deterministically from SQLite.
+ *    structures deterministically from SQLite, including replaying UNDO/REDO
+ *    logs with full 4-sensor and severity snapshots.
  */
 
 import { prisma } from './prisma.js';
@@ -19,6 +20,25 @@ import { RouteGraph } from '../data-structures/RouteGraph.js';
 
 export type HotspotStatus = 'menunggu' | 'aktif' | 'dipadamkan' | 'padam';
 export type HotspotSeverity = 'rendah' | 'sedang' | 'tinggi';
+
+const DEFAULT_TELEMETRY = {
+  tempC: 24.5,
+  smokePpm: 35,
+  humidityPct: 68,
+  soilMoisturePct: 64,
+};
+
+const STATUS_PRIORITY: Record<string, number> = {
+  aktif: 3,
+  dipadamkan: 2,
+  menunggu: 1,
+};
+
+const SEVERITY_PRIORITY: Record<string, number> = {
+  tinggi: 3,
+  sedang: 2,
+  rendah: 1,
+};
 
 class DataStructureManager {
   public readonly undoStack = new ActivityUndoStack(100);
@@ -41,6 +61,7 @@ class DataStructureManager {
     this.patrolList.clear();
     this.routeGraph.clear();
     this.regionTree.root = null;
+    this.latestTelemetry.clear();
 
     // 1. Hydrate RegionTree (4 levels)
     const regions = await prisma.region.findMany({ orderBy: { id: 'asc' } });
@@ -101,24 +122,7 @@ class DataStructureManager {
       include: { node: true, reporter: true },
     });
     for (const h of waitingHotspots) {
-      this.reportQueue.enqueue(
-        {
-          id: h.id,
-          nodeId: h.nodeId,
-          nodeCode: h.node.code,
-          nodeName: h.node.name,
-          reporterId: h.reporterId,
-          reporterName: h.reporter.name,
-          severity: h.severity as HotspotSeverity,
-          tempC: h.tempC,
-          smokePpm: h.smokePpm,
-          humidityPct: h.humidityPct,
-          soilMoisturePct: h.soilMoisturePct,
-          description: h.description,
-          createdAt: h.createdAt.toISOString(),
-        },
-        true,
-      );
+      this.reportQueue.enqueue(this.toQueuedReport(h), true);
     }
 
     // 5. Hydrate CircularHotspotLinkedList (status IN ('aktif', 'dipadamkan'))
@@ -131,10 +135,11 @@ class DataStructureManager {
       this.patrolList.insert(this.toActiveNodeData(h));
     }
 
-    // 6. Hydrate ActivityUndoStack from activity_logs (chronological oldest -> newest, last 50)
+    // 6. Hydrate ActivityUndoStack by replaying activity_logs chronologically (last 100 entries)
+    //    UNDO_ACTION pops and REDO_ACTION re-applies so undone actions never ghost-reappear on restart.
     const logs = await prisma.activityLog.findMany({
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: 100,
       include: {
         actor: true,
         hotspot: { include: { node: true } },
@@ -142,6 +147,15 @@ class DataStructureManager {
     });
     logs.reverse();
     for (const log of logs) {
+      if (log.actionType === 'UNDO_ACTION') {
+        this.undoStack.pop();
+        continue;
+      }
+      if (log.actionType === 'REDO_ACTION') {
+        this.undoStack.redo();
+        continue;
+      }
+
       this.undoStack.push(
         {
           id: log.id,
@@ -154,11 +168,23 @@ class DataStructureManager {
           actionType: log.actionType,
           prevStatus: log.prevStatus,
           newStatus: log.newStatus,
+          prevSeverity: log.prevSeverity ?? undefined,
+          newSeverity: log.newSeverity ?? undefined,
+          prevTempC: log.prevTempC ?? undefined,
+          newTempC: log.newTempC ?? undefined,
+          prevSmokePpm: log.prevSmokePpm ?? undefined,
+          newSmokePpm: log.newSmokePpm ?? undefined,
+          prevHumidityPct: log.prevHumidityPct ?? undefined,
+          newHumidityPct: log.newHumidityPct ?? undefined,
+          prevSoilMoisturePct: log.prevSoilMoisturePct ?? undefined,
+          newSoilMoisturePct: log.newSoilMoisturePct ?? undefined,
           timestamp: log.createdAt.toISOString(),
         },
-        false,
+        true,
       );
     }
+    // Redo stack initializes empty on fresh server boot
+    this.undoStack.clearRedo();
 
     this.isHydrated = true;
     console.log(
@@ -170,6 +196,37 @@ class DataStructureManager {
 
   public getHydratedStatus(): boolean {
     return this.isHydrated;
+  }
+
+  private toQueuedReport(h: {
+    id: string;
+    nodeId: string;
+    reporterId: string;
+    severity: string;
+    tempC: number;
+    smokePpm: number;
+    humidityPct: number;
+    soilMoisturePct: number;
+    description: string;
+    createdAt: Date;
+    node: { code: string; name: string };
+    reporter: { name: string };
+  }): QueuedReport {
+    return {
+      id: h.id,
+      nodeId: h.nodeId,
+      nodeCode: h.node.code,
+      nodeName: h.node.name,
+      reporterId: h.reporterId,
+      reporterName: h.reporter.name,
+      severity: h.severity as HotspotSeverity,
+      tempC: h.tempC,
+      smokePpm: h.smokePpm,
+      humidityPct: h.humidityPct,
+      soilMoisturePct: h.soilMoisturePct,
+      description: h.description,
+      createdAt: h.createdAt.toISOString(),
+    };
   }
 
   private toActiveNodeData(h: {
@@ -223,12 +280,10 @@ class DataStructureManager {
         waitingCount: 0,
         extinguishingCount: 0,
         maxSeverity: null,
-        maxTempC: 24.5,
-        maxSmokePpm: 35,
+        maxTempC: DEFAULT_TELEMETRY.tempC,
+        maxSmokePpm: DEFAULT_TELEMETRY.smokePpm,
       });
     }
-
-    const sevRank: Record<string, number> = { rendah: 1, sedang: 2, tinggi: 3 };
 
     for (const h of hotspots) {
       const entry = map.get(h.nodeId);
@@ -239,8 +294,8 @@ class DataStructureManager {
       if (h.tempC > entry.maxTempC) entry.maxTempC = h.tempC;
       if (h.smokePpm > entry.maxSmokePpm) entry.maxSmokePpm = h.smokePpm;
 
-      const currentRank = entry.maxSeverity ? sevRank[entry.maxSeverity] : 0;
-      const candidateRank = sevRank[h.severity] ?? 0;
+      const currentRank = entry.maxSeverity ? SEVERITY_PRIORITY[entry.maxSeverity] : 0;
+      const candidateRank = SEVERITY_PRIORITY[h.severity] ?? 0;
       if (candidateRank >= currentRank) {
         entry.maxSeverity = h.severity as HotspotSeverity;
         entry.urgentHotspotId = h.id;
@@ -283,22 +338,7 @@ class DataStructureManager {
       });
     });
 
-    const metrics = this.reportQueue.enqueue({
-      id: created.id,
-      nodeId: created.nodeId,
-      nodeCode: created.node.code,
-      nodeName: created.node.name,
-      reporterId: created.reporterId,
-      reporterName: created.reporter.name,
-      severity: created.severity as HotspotSeverity,
-      tempC: created.tempC,
-      smokePpm: created.smokePpm,
-      humidityPct: created.humidityPct,
-      soilMoisturePct: created.soilMoisturePct,
-      description: created.description,
-      createdAt: created.createdAt.toISOString(),
-    });
-
+    const metrics = this.reportQueue.enqueue(this.toQueuedReport(created));
     return { hotspot: created, metrics };
   }
 
@@ -327,6 +367,16 @@ class DataStructureManager {
           actionType: assignedResponderId ? 'DEQUEUE_DISPATCH' : 'DEQUEUE_VERIFY',
           prevStatus: 'menunggu',
           newStatus: nextStatus,
+          prevSeverity: front.severity,
+          newSeverity: updatedHotspot.severity,
+          prevTempC: front.tempC,
+          newTempC: updatedHotspot.tempC,
+          prevSmokePpm: front.smokePpm,
+          newSmokePpm: updatedHotspot.smokePpm,
+          prevHumidityPct: front.humidityPct,
+          newHumidityPct: updatedHotspot.humidityPct,
+          prevSoilMoisturePct: front.soilMoisturePct,
+          newSoilMoisturePct: updatedHotspot.soilMoisturePct,
         },
       });
       return { updated: updatedHotspot, log: createdLog };
@@ -345,6 +395,16 @@ class DataStructureManager {
       actionType: log.actionType,
       prevStatus: 'menunggu',
       newStatus: nextStatus,
+      prevSeverity: front.severity,
+      newSeverity: updated.severity,
+      prevTempC: front.tempC,
+      newTempC: updated.tempC,
+      prevSmokePpm: front.smokePpm,
+      newSmokePpm: updated.smokePpm,
+      prevHumidityPct: front.humidityPct,
+      newHumidityPct: updated.humidityPct,
+      prevSoilMoisturePct: front.soilMoisturePct,
+      newSoilMoisturePct: updated.soilMoisturePct,
       timestamp: log.createdAt.toISOString(),
     });
 
@@ -373,6 +433,13 @@ class DataStructureManager {
       throw new Error('Hotspot tidak ditemukan.');
     }
 
+    const nextTempC = params.tempC ?? (params.newStatus === 'padam' ? 25.0 : existing.tempC);
+    const nextSmokePpm = params.smokePpm ?? (params.newStatus === 'padam' ? 40 : existing.smokePpm);
+    const nextHumidityPct = params.humidityPct ?? (params.newStatus === 'padam' ? 68 : existing.humidityPct);
+    const nextSoilMoisturePct =
+      params.soilMoisturePct ?? (params.newStatus === 'padam' ? 70 : existing.soilMoisturePct);
+    const nextSeverity = params.severity ?? existing.severity;
+
     const { updated, log } = await prisma.$transaction(async (tx) => {
       const nextHotspot = await tx.hotspot.update({
         where: { id: params.hotspotId },
@@ -382,15 +449,14 @@ class DataStructureManager {
             params.assignedResponderId !== undefined
               ? params.assignedResponderId
               : existing.assignedResponderId,
-          severity: params.severity ?? existing.severity,
-          tempC: params.tempC ?? (params.newStatus === 'padam' ? 25.0 : existing.tempC),
-          smokePpm: params.smokePpm ?? (params.newStatus === 'padam' ? 40 : existing.smokePpm),
-          humidityPct: params.humidityPct ?? (params.newStatus === 'padam' ? 68 : existing.humidityPct),
-          soilMoisturePct:
-            params.soilMoisturePct ?? (params.newStatus === 'padam' ? 70 : existing.soilMoisturePct),
+          severity: nextSeverity,
+          tempC: nextTempC,
+          smokePpm: nextSmokePpm,
+          humidityPct: nextHumidityPct,
+          soilMoisturePct: nextSoilMoisturePct,
           resolvedAt: params.newStatus === 'padam' ? new Date() : null,
         },
-        include: { node: true, assignedResponder: true },
+        include: { node: true, reporter: true, assignedResponder: true },
       });
 
       const createdLog = await tx.activityLog.create({
@@ -400,15 +466,35 @@ class DataStructureManager {
           actionType: params.actionType ?? 'STATUS_CHANGE',
           prevStatus: existing.status,
           newStatus: params.newStatus,
+          prevSeverity: existing.severity,
+          newSeverity: nextHotspot.severity,
+          prevTempC: existing.tempC,
+          newTempC: nextHotspot.tempC,
+          prevSmokePpm: existing.smokePpm,
+          newSmokePpm: nextHotspot.smokePpm,
+          prevHumidityPct: existing.humidityPct,
+          newHumidityPct: nextHotspot.humidityPct,
+          prevSoilMoisturePct: existing.soilMoisturePct,
+          newSoilMoisturePct: nextHotspot.soilMoisturePct,
         },
       });
 
       return { updated: nextHotspot, log: createdLog };
     });
 
+    this.latestTelemetry.set(updated.nodeId, {
+      tempC: updated.tempC,
+      smokePpm: updated.smokePpm,
+      humidityPct: updated.humidityPct,
+      soilMoisturePct: updated.soilMoisturePct,
+    });
+
     // Sync in-memory structures after DB commit
     if (existing.status === 'menunggu' && params.newStatus !== 'menunggu') {
       this.reportQueue.removeById(existing.id, false);
+    } else if (existing.status !== 'menunggu' && params.newStatus === 'menunggu') {
+      this.reportQueue.removeById(existing.id, false);
+      this.reportQueue.enqueue(this.toQueuedReport(updated));
     }
 
     if (params.newStatus === 'aktif' || params.newStatus === 'dipadamkan') {
@@ -430,6 +516,14 @@ class DataStructureManager {
       newStatus: params.newStatus,
       prevSeverity: existing.severity,
       newSeverity: updated.severity,
+      prevTempC: existing.tempC,
+      newTempC: updated.tempC,
+      prevSmokePpm: existing.smokePpm,
+      newSmokePpm: updated.smokePpm,
+      prevHumidityPct: existing.humidityPct,
+      newHumidityPct: updated.humidityPct,
+      prevSoilMoisturePct: existing.soilMoisturePct,
+      newSoilMoisturePct: updated.soilMoisturePct,
       timestamp: log.createdAt.toISOString(),
     });
 
@@ -450,7 +544,7 @@ class DataStructureManager {
     return removed;
   }
 
-  /** Write-Through: Undo latest action on Stack (DB-first revert, then pop to redoStack). */
+  /** Write-Through: Undo latest action on Stack (DB-first revert status, severity, & 4 sensors). */
   public async undoLastAction(actorId: string) {
     const top: ActivitySnapshot | null = this.undoStack.peek();
     if (!top) {
@@ -463,11 +557,21 @@ class DataStructureManager {
       const exists = await tx.hotspot.findUnique({ where: { id: top.hotspotId } });
       if (!exists) return null;
 
+      const revertSeverity = top.prevSeverity ?? exists.severity;
+      const revertTempC = top.prevTempC ?? exists.tempC;
+      const revertSmokePpm = top.prevSmokePpm ?? exists.smokePpm;
+      const revertHumidityPct = top.prevHumidityPct ?? exists.humidityPct;
+      const revertSoilMoisturePct = top.prevSoilMoisturePct ?? exists.soilMoisturePct;
+
       const reverted = await tx.hotspot.update({
         where: { id: top.hotspotId },
         data: {
           status: revertStatus,
-          severity: top.prevSeverity ?? exists.severity,
+          severity: revertSeverity,
+          tempC: revertTempC,
+          smokePpm: revertSmokePpm,
+          humidityPct: revertHumidityPct,
+          soilMoisturePct: revertSoilMoisturePct,
           resolvedAt: revertStatus === 'padam' ? new Date() : null,
         },
         include: { node: true, reporter: true, assignedResponder: true },
@@ -480,6 +584,16 @@ class DataStructureManager {
           actionType: 'UNDO_ACTION',
           prevStatus: top.newStatus,
           newStatus: revertStatus,
+          prevSeverity: top.newSeverity ?? exists.severity,
+          newSeverity: revertSeverity,
+          prevTempC: top.newTempC ?? exists.tempC,
+          newTempC: revertTempC,
+          prevSmokePpm: top.newSmokePpm ?? exists.smokePpm,
+          newSmokePpm: revertSmokePpm,
+          prevHumidityPct: top.newHumidityPct ?? exists.humidityPct,
+          newHumidityPct: revertHumidityPct,
+          prevSoilMoisturePct: top.newSoilMoisturePct ?? exists.soilMoisturePct,
+          newSoilMoisturePct: revertSoilMoisturePct,
         },
       });
 
@@ -489,23 +603,17 @@ class DataStructureManager {
     const popped = this.undoStack.pop();
 
     if (updated) {
+      this.latestTelemetry.set(updated.nodeId, {
+        tempC: updated.tempC,
+        smokePpm: updated.smokePpm,
+        humidityPct: updated.humidityPct,
+        soilMoisturePct: updated.soilMoisturePct,
+      });
+
       if (revertStatus === 'menunggu') {
         this.patrolList.delete(updated.id);
-        this.reportQueue.enqueue({
-          id: updated.id,
-          nodeId: updated.nodeId,
-          nodeCode: updated.node.code,
-          nodeName: updated.node.name,
-          reporterId: updated.reporterId,
-          reporterName: updated.reporter.name,
-          severity: updated.severity as HotspotSeverity,
-          tempC: updated.tempC,
-          smokePpm: updated.smokePpm,
-          humidityPct: updated.humidityPct,
-          soilMoisturePct: updated.soilMoisturePct,
-          description: updated.description,
-          createdAt: updated.createdAt.toISOString(),
-        });
+        this.reportQueue.removeById(updated.id, false);
+        this.reportQueue.enqueue(this.toQueuedReport(updated));
       } else if (revertStatus === 'aktif' || revertStatus === 'dipadamkan') {
         this.reportQueue.removeById(updated.id, false);
         this.patrolList.insert(this.toActiveNodeData(updated));
@@ -518,7 +626,7 @@ class DataStructureManager {
     return { action: popped.action, hotspot: updated, metrics: popped.metrics };
   }
 
-  /** Write-Through: Redo most recently undone action (DB-first re-apply, then move to undoStack). */
+  /** Write-Through: Redo most recently undone action (DB-first re-apply status, severity, & 4 sensors). */
   public async redoLastAction(actorId: string) {
     const redoTop = this.undoStack.peekRedo();
     if (!redoTop) {
@@ -531,11 +639,21 @@ class DataStructureManager {
       const exists = await tx.hotspot.findUnique({ where: { id: redoTop.hotspotId } });
       if (!exists) return null;
 
+      const reapplySeverity = redoTop.newSeverity ?? exists.severity;
+      const reapplyTempC = redoTop.newTempC ?? exists.tempC;
+      const reapplySmokePpm = redoTop.newSmokePpm ?? exists.smokePpm;
+      const reapplyHumidityPct = redoTop.newHumidityPct ?? exists.humidityPct;
+      const reapplySoilMoisturePct = redoTop.newSoilMoisturePct ?? exists.soilMoisturePct;
+
       const reapplied = await tx.hotspot.update({
         where: { id: redoTop.hotspotId },
         data: {
           status: reapplyStatus,
-          severity: redoTop.newSeverity ?? exists.severity,
+          severity: reapplySeverity,
+          tempC: reapplyTempC,
+          smokePpm: reapplySmokePpm,
+          humidityPct: reapplyHumidityPct,
+          soilMoisturePct: reapplySoilMoisturePct,
           resolvedAt: reapplyStatus === 'padam' ? new Date() : null,
         },
         include: { node: true, reporter: true, assignedResponder: true },
@@ -548,6 +666,16 @@ class DataStructureManager {
           actionType: 'REDO_ACTION',
           prevStatus: redoTop.prevStatus,
           newStatus: reapplyStatus,
+          prevSeverity: redoTop.prevSeverity ?? exists.severity,
+          newSeverity: reapplySeverity,
+          prevTempC: redoTop.prevTempC ?? exists.tempC,
+          newTempC: reapplyTempC,
+          prevSmokePpm: redoTop.prevSmokePpm ?? exists.smokePpm,
+          newSmokePpm: reapplySmokePpm,
+          prevHumidityPct: redoTop.prevHumidityPct ?? exists.humidityPct,
+          newHumidityPct: reapplyHumidityPct,
+          prevSoilMoisturePct: redoTop.prevSoilMoisturePct ?? exists.soilMoisturePct,
+          newSoilMoisturePct: reapplySoilMoisturePct,
         },
       });
 
@@ -557,13 +685,23 @@ class DataStructureManager {
     const redone = this.undoStack.redo();
 
     if (updated) {
+      this.latestTelemetry.set(updated.nodeId, {
+        tempC: updated.tempC,
+        smokePpm: updated.smokePpm,
+        humidityPct: updated.humidityPct,
+        soilMoisturePct: updated.soilMoisturePct,
+      });
+
       if (reapplyStatus === 'aktif' || reapplyStatus === 'dipadamkan') {
         this.reportQueue.removeById(updated.id, false);
         this.patrolList.insert(this.toActiveNodeData(updated));
       } else if (reapplyStatus === 'menunggu') {
         this.patrolList.delete(updated.id);
+        this.reportQueue.removeById(updated.id, false);
+        this.reportQueue.enqueue(this.toQueuedReport(updated));
       } else {
         this.patrolList.delete(updated.id);
+        this.reportQueue.removeById(updated.id, false);
       }
     }
 
@@ -620,6 +758,8 @@ class DataStructureManager {
     soilMoisturePct: number;
     description?: string;
   }) {
+    const prevReading = this.latestTelemetry.get(params.nodeId) ?? DEFAULT_TELEMETRY;
+
     // Persist latest live telemetry reading in memory so safe/normal readings also reflect on Live Map
     this.latestTelemetry.set(params.nodeId, {
       tempC: params.tempC,
@@ -701,27 +841,23 @@ class DataStructureManager {
           actionType: 'SENSOR_TELEMETRY',
           prevStatus: 'padam',
           newStatus: targetStatus,
+          prevSeverity: 'rendah',
+          newSeverity: severity,
+          prevTempC: prevReading.tempC,
+          newTempC: h.tempC,
+          prevSmokePpm: prevReading.smokePpm,
+          newSmokePpm: h.smokePpm,
+          prevHumidityPct: prevReading.humidityPct,
+          newHumidityPct: h.humidityPct,
+          prevSoilMoisturePct: prevReading.soilMoisturePct,
+          newSoilMoisturePct: h.soilMoisturePct,
         },
       });
       return { created: h, log: l };
     });
 
     if (targetStatus === 'menunggu') {
-      this.reportQueue.enqueue({
-        id: created.id,
-        nodeId: created.nodeId,
-        nodeCode: created.node.code,
-        nodeName: created.node.name,
-        reporterId: created.reporterId,
-        reporterName: created.reporter.name,
-        severity,
-        tempC: created.tempC,
-        smokePpm: created.smokePpm,
-        humidityPct: created.humidityPct,
-        soilMoisturePct: created.soilMoisturePct,
-        description: created.description,
-        createdAt: created.createdAt.toISOString(),
-      });
+      this.reportQueue.enqueue(this.toQueuedReport(created));
     } else {
       this.patrolList.insert(this.toActiveNodeData(created));
     }
@@ -737,6 +873,16 @@ class DataStructureManager {
       actionType: 'SENSOR_TELEMETRY',
       prevStatus: 'padam',
       newStatus: targetStatus,
+      prevSeverity: 'rendah',
+      newSeverity: severity,
+      prevTempC: prevReading.tempC,
+      newTempC: created.tempC,
+      prevSmokePpm: prevReading.smokePpm,
+      newSmokePpm: created.smokePpm,
+      prevHumidityPct: prevReading.humidityPct,
+      newHumidityPct: created.humidityPct,
+      prevSoilMoisturePct: prevReading.soilMoisturePct,
+      newSoilMoisturePct: created.soilMoisturePct,
       timestamp: log.createdAt.toISOString(),
     });
 
@@ -764,9 +910,17 @@ class DataStructureManager {
     const graphSnapshot = this.routeGraph.getSnapshot();
     const nodesWithTelemetry = graphSnapshot.vertices.map((v) => {
       const s = summaries.get(v.id);
-      const activeHotspot = hotspots.find(
+      const nodeActiveCandidates = hotspots.filter(
         (h) => h.nodeId === v.id && (h.status === 'aktif' || h.status === 'dipadamkan' || h.status === 'menunggu'),
       );
+      nodeActiveCandidates.sort((a, b) => {
+        const statusDiff = (STATUS_PRIORITY[b.status] ?? 0) - (STATUS_PRIORITY[a.status] ?? 0);
+        if (statusDiff !== 0) return statusDiff;
+        const sevDiff = (SEVERITY_PRIORITY[b.severity] ?? 0) - (SEVERITY_PRIORITY[a.severity] ?? 0);
+        if (sevDiff !== 0) return sevDiff;
+        return b.updatedAt.getTime() - a.updatedAt.getTime();
+      });
+      const activeHotspot = nodeActiveCandidates[0];
 
       let visualStatus: 'kebakaran' | 'asap_tinggi' | 'siaga' | 'ditangani' | 'aman' = 'aman';
       if (activeHotspot) {
@@ -785,10 +939,10 @@ class DataStructureManager {
       return {
         ...v,
         visualStatus,
-        tempC: activeHotspot?.tempC ?? latest?.tempC ?? s?.maxTempC ?? 24.5,
-        smokePpm: activeHotspot?.smokePpm ?? latest?.smokePpm ?? s?.maxSmokePpm ?? 35,
-        humidityPct: activeHotspot?.humidityPct ?? latest?.humidityPct ?? 68,
-        soilMoisturePct: activeHotspot?.soilMoisturePct ?? latest?.soilMoisturePct ?? 64,
+        tempC: activeHotspot?.tempC ?? latest?.tempC ?? s?.maxTempC ?? DEFAULT_TELEMETRY.tempC,
+        smokePpm: activeHotspot?.smokePpm ?? latest?.smokePpm ?? s?.maxSmokePpm ?? DEFAULT_TELEMETRY.smokePpm,
+        humidityPct: activeHotspot?.humidityPct ?? latest?.humidityPct ?? DEFAULT_TELEMETRY.humidityPct,
+        soilMoisturePct: activeHotspot?.soilMoisturePct ?? latest?.soilMoisturePct ?? DEFAULT_TELEMETRY.soilMoisturePct,
         activeHotspotId: activeHotspot?.id ?? null,
         activeHotspotStatus: activeHotspot?.status ?? null,
         severity: activeHotspot?.severity ?? null,

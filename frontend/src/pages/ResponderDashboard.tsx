@@ -218,7 +218,7 @@ export const ResponderDashboard: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs font-semibold">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                       <span className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200">
                         {task.tempC}°C
                       </span>
@@ -226,7 +226,10 @@ export const ResponderDashboard: React.FC = () => {
                         CO {task.smokePpm} ppm
                       </span>
                       <span className="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200">
-                        RH {task.humidityPct}%
+                        Udara {task.humidityPct}%
+                      </span>
+                      <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Tanah {task.soilMoisturePct}%
                       </span>
                     </div>
                   </div>

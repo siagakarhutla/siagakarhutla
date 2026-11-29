@@ -11,7 +11,7 @@ const STEPS = [
   {
     num: '02',
     title: 'Pembacaan Telemetri Sensor Virtual & Laporan Warga',
-    desc: 'Node virtual ESP32 (DHT22 suhu/kelembapan + MQ-2/MQ-7 gas asap/CO) atau laporan warga masuk ke backend melalui pola Write-Through (transaksi SQLite sukses terlebih dahulu).',
+    desc: 'Node virtual ESP32-WROOM-32 (DHT22 suhu & kelembapan udara, MQ-2/MQ-7 gas asap/CO, Capacitive Soil Moisture v1.2 kelembapan tanah, transmisi LoRa SX1278) atau laporan warga masuk ke backend melalui pola Write-Through (transaksi SQLite sukses terlebih dahulu).',
     icon: Cpu,
   },
   {

@@ -56,7 +56,7 @@ app.get('/api/public/stats', async (_req, res) => {
       activeResponders: responderCount,
       activeHotspots: activeHotspotCount,
       rolesCount: 3,
-      telemetryStatus: 'Aktif (Simulasi ESP32 + DHT22 + MQ-2)',
+      telemetryStatus: 'Aktif (ESP32 + DHT22 + MQ-2/7 + Soil Moisture + LoRa)',
     });
   } catch {
     res.json({
@@ -64,7 +64,7 @@ app.get('/api/public/stats', async (_req, res) => {
       activeResponders: 3,
       activeHotspots: 3,
       rolesCount: 3,
-      telemetryStatus: 'Aktif (Simulasi ESP32)',
+      telemetryStatus: 'Aktif (ESP32 + DHT22 + MQ-2/7 + Soil Moisture + LoRa)',
     });
   }
 });
