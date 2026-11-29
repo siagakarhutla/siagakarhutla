@@ -71,7 +71,7 @@ Menggunakan kelas `RouteGraph` (*Adjacency List*) dan `MinPriorityQueue` (*Binar
 
 | Method | Endpoint | Akses | Body / Parameter | Deskripsi |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/routes/graph` | Login | — | Mengembalikan 30 simpul, 30 ruas (termasuk status `isBlocked` dan array polyline `geometry`), dan struktur `adjacencyList`. |
+| `GET` | `/api/routes/graph` | Login | — | Mengembalikan 30 simpul, 31 ruas (termasuk status `isBlocked` dan array polyline `geometry`), dan struktur `adjacencyList`. |
 | `GET` | `/api/routes/optimize` | Login | Query: `start`, `end` | Membandingkan hasil **Dijkstra** ($O((V+E)\log V)$), **BFS** ($O(V+E)$), **DFS** ($O(V+E)$), dan jumlah jalur alternatif rekursif lengkap dengan `routeGeometry` (polyline gabungan jalur OSM), `stepCount`, dan `executionTimeMs`. |
 | `POST` | `/api/routes/edges/toggle-block` | Admin, Responder | `{ fromNodeId, toNodeId, isBlocked? }` | Menutup/membuka ruas jalan akibat api/pohon tumbang (DB-first lalu memperbarui graf). |
 | `POST` | `/api/routes/edges/unblock-all` | Admin, Responder | — | Membuka kembali seluruh ruas jalan yang sedang terblokir. |

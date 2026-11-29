@@ -63,7 +63,7 @@ app.get('/api/public/stats', async (_req, res) => {
   } catch {
     res.json({
       monitorNodes: 30,
-      trailEdges: 30,
+      trailEdges: 31,
       activeResponders: 3,
       activeHotspots: 3,
       rolesCount: 3,

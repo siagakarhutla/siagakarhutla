@@ -10,7 +10,7 @@ Proyek ini dikembangkan untuk memenuhi Ujian Akhir Semester (UAS) mata kuliah **
   - **SDG 13 (Penanganan Perubahan Iklim):** Mempercepat respons pemadaman awal untuk menekan emisi karbon akibat karhutla.
   - **SDG 15 (Ekosistem Daratan):** Melindungi keanekaragaman hayati dan tutupan hutan di lereng Arjuno–Welirang.
 
-> **Catatan Ruang Lingkup Akademis:** Seluruh koordinat 30 posko/titik pantau/persimpangan dan 30 ruas jalur (beserta geometri polyline jalur) diselaraskan dari data vektor OpenStreetMap dengan acuan daftar pos dan sektor resmi UPT Tahura Raden Soerjo (*data sekunder geospasial*). Akun pengguna dan pembacaan telemetri sensor merupakan data simulasi anonim guna mendukung evaluasi algoritma struktur data tanpa melanggar privasi maupun UU ITE.
+> **Catatan Ruang Lingkup Akademis:** Seluruh koordinat 30 posko/titik pantau/persimpangan dan 31 ruas jalur (beserta geometri polyline jalur) diselaraskan dari data vektor OpenStreetMap dengan acuan daftar pos dan sektor resmi UPT Tahura Raden Soerjo (*data sekunder geospasial*). Akun pengguna dan pembacaan telemetri sensor merupakan data simulasi anonim guna mendukung evaluasi algoritma struktur data tanpa melanggar privasi maupun UU ITE.
 
 ---
 
@@ -37,7 +37,7 @@ Seluruh struktur data dibangun sebagai *Abstract Data Type* (ADT) eksplisit di m
 | 3 | **Doubly Circular Linked List** | `LinkedList.ts` (`CircularHotspotLinkedList`) | Daftar dinamis hotspot aktif dan siklus patroli berulang dua arah (`nextPatrol`/`prevPatrol`) tersinkron dengan peta. | `insert`, `next/prevPatrol`: $O(1)$; `delete`: $O(n)$ |
 | 4 | **General N-ary Tree** | `RegionTree.ts` (`RegionTree`, `RegionTreeNode`) | Hierarki 4 level wilayah administratif (`Provinsi` → `Kabupaten/Kota` → `Kecamatan` → `Blok/Posko`) hingga 30 node. | Traversal/pencarian: $O(n)$ |
 | 5 | **Rekursif + Backtracking** | `RegionTree.ts` (`countActiveHotspots`, `findMostUrgentRecursive`, `searchPathRecursive`) | Agregasi total hotspot dari daun ke provinsi, pencarian prioritas mendesak, dan pelacakan jalur akar → titik (*backtracking*) dengan `callCount` & `maxDepth`. | Waktu: $O(n)$; Call stack: $O(h)$ |
-| 6 | **Weighted Graph + Min-Heap** | `RouteGraph.ts`, `MinPriorityQueue.ts` | Jaringan 30 node & 30 edge berbobot panjang polyline riil (km) dengan **Dijkstra (Binary Min-Heap)**, **BFS**, **DFS**, penghitung jalur alternatif, pemisahan geometri polyline GIS (`geometryJson`), dan simulasi **blokade ruas jalan (`isBlocked`)**. | Dijkstra: $O((V+E)\log V)$; BFS/DFS: $O(V+E)$ |
+| 6 | **Weighted Graph + Min-Heap** | `RouteGraph.ts`, `MinPriorityQueue.ts` | Jaringan 30 node & 31 edge berbobot panjang polyline riil (km) dengan **Dijkstra (Binary Min-Heap)**, **BFS**, **DFS**, penghitung jalur alternatif, pemisahan geometri polyline GIS (`geometryJson`), dan simulasi **blokade ruas jalan (`isBlocked`)**. | Dijkstra: $O((V+E)\log V)$; BFS/DFS: $O(V+E)$ |
 
 ---
 

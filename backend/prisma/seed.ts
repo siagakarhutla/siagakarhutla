@@ -61,7 +61,7 @@ const REGIONS: RegionSeed[] = [
   { id: 'BLK-SBR', name: 'Blok Jalur Sumberbrantas (Cangar)', level: 'blok_posko', parentId: 'REG-BMJ' },
 ];
 
-// 30 Geospatial Nodes (WGS84) & 30 Weighted Undirected Trail Edges aligned with OpenStreetMap & UPT Tahura Raden Soerjo
+// 30 Geospatial Nodes (WGS84) & 31 Weighted Undirected Trail Edges aligned with OpenStreetMap & UPT Tahura Raden Soerjo
 const trailDataset: TrailGeometriesDataset = JSON.parse(
   readFileSync(new URL('./data/trail-geometries.json', import.meta.url), 'utf-8'),
 );
@@ -99,7 +99,7 @@ async function main(): Promise<void> {
   }
   console.log(`Seeded ${GRAPH_NODES.length} graph nodes.`);
 
-  // 3. Seed 30 graph edges with real OSM trail polylines and remove obsolete edges
+  // 3. Seed 31 graph edges with real OSM trail polylines and remove obsolete edges
   const validEdgePairs = new Set(GRAPH_EDGES.map((e) => `${e.fromNodeId}::${e.toNodeId}`));
   const existingEdges = await prisma.graphEdge.findMany({
     select: { id: true, fromNodeId: true, toNodeId: true },

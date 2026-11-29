@@ -5,7 +5,7 @@ const STEPS = [
   {
     num: '01',
     title: 'Inisialisasi & Hydration SQLite WAL',
-    desc: 'Saat server Express menyala (PM2 fork mode, 1 proses tunggal), seluruh 13 wilayah, 30 node WGS84, 30 ruas jalan (beserta geometri polyline jalur OSM), antrean, dan riwayat dibangun ulang secara deterministik ke 6 struktur data di memori.',
+    desc: 'Saat server Express menyala (PM2 fork mode, 1 proses tunggal), seluruh 13 wilayah, 30 node WGS84, 31 ruas jalan (beserta geometri polyline jalur OSM), antrean, dan riwayat dibangun ulang secara deterministik ke 6 struktur data di memori.',
     icon: ShieldCheck,
   },
   {

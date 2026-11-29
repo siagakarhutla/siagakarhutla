@@ -128,9 +128,9 @@ describe('Pre-baked OSM Trail Geometries Dataset (Issue 4)', () => {
     }>;
   };
 
-  it('loads 30 aligned nodes and 30 weighted edges with valid polylines', () => {
+  it('loads 30 aligned nodes and 31 weighted edges with valid polylines', () => {
     expect(dataset.nodes.length).toBe(30);
-    expect(dataset.edges.length).toBe(30);
+    expect(dataset.edges.length).toBe(31);
 
     const nodeMap = new Map(dataset.nodes.map((n) => [n.id, n]));
     for (const edge of dataset.edges) {
@@ -160,5 +160,22 @@ describe('Pre-baked OSM Trail Geometries Dataset (Issue 4)', () => {
     expect(rerouted.found).toBe(true);
     expect(rerouted.path).toEqual(["TRT-00", "TRT-01", "TRT-02", "PNC-01", "PNC-K1", "SBR-04", "PNC-K2", "PNC-J1", "PNC-ARJ"]);
     expect(rerouted.totalDistanceKm).toBe(15.59);
+  });
+
+  it('supports Lawang eastern bypass LWG-02 <-> LWG-04 and falls back via Sabana when bypass is blocked', () => {
+    const graph = new RouteGraph();
+    for (const n of dataset.nodes) graph.addVertex(n);
+    for (const e of dataset.edges) graph.addEdge(e.fromNodeId, e.toNodeId, e.distanceKm, e.roadCondition);
+
+    const viaBypass = graph.dijkstra('LWG-02', 'LWG-04');
+    expect(viaBypass.found).toBe(true);
+    expect(viaBypass.path).toEqual(['LWG-02', 'LWG-04']);
+    expect(viaBypass.totalDistanceKm).toBe(1.61);
+
+    graph.toggleEdgeBlock('LWG-02', 'LWG-04', true);
+    const viaSabana = graph.dijkstra('LWG-02', 'LWG-04');
+    expect(viaSabana.found).toBe(true);
+    expect(viaSabana.path).toEqual(['LWG-02', 'LWG-03', 'LWG-04']);
+    expect(viaSabana.totalDistanceKm).toBe(1.71);
   });
 });

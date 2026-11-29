@@ -338,7 +338,7 @@ export const MapView: React.FC<MapViewProps> = ({
             />
             <FlyToNode node={focusedNode} />
 
-            {/* 30 Trail Edges (rendered along OSM trail polylines) */}
+            {/* 31 Trail Edges (rendered along OSM trail polylines) */}
             {snapshot.edges.map((edge) => {
               const u = nodeById.get(edge.fromNodeId);
               const v = nodeById.get(edge.toNodeId);
