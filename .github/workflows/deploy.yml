@@ -58,12 +58,12 @@ jobs:
                     /*) DB_FILE="$DB_PATH" ;;
                     *)  DB_FILE="$VPS_DEPLOY_PATH/backend/prisma/$DB_PATH" ;;
                   esac
-                  echo "==> Cleaning stale SQLite WAL/SHM files for $DB_FILE..."
-                  rm -f "${DB_FILE}-wal" "${DB_FILE}-shm" "${DB_FILE}-journal"
+                  echo "==> Removing corrupted/old SQLite database and WAL/SHM files for $DB_FILE..."
+                  rm -f "$DB_FILE" "${DB_FILE}-wal" "${DB_FILE}-shm" "${DB_FILE}-journal"
                 fi
               fi
 
-              npx prisma db push --force-reset
+              npx prisma db push
               npx prisma db seed
             else
               npx prisma db push --accept-data-loss
