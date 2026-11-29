@@ -49,6 +49,20 @@ jobs:
             if [ "${RESET_DB:-false}" = "true" ]; then
               echo "==> Stopping PM2 before force-resetting SQLite database..."
               pm2 stop siagakarhutla-backend || true
+
+              if [ -f .env ]; then
+                DB_URL=$(grep -E '^DATABASE_URL=' .env | head -n 1 | cut -d '=' -f2- | tr -d '"' | tr -d "'")
+                DB_PATH="${DB_URL#file:}"
+                if [ -n "$DB_PATH" ]; then
+                  case "$DB_PATH" in
+                    /*) DB_FILE="$DB_PATH" ;;
+                    *)  DB_FILE="$VPS_DEPLOY_PATH/backend/prisma/$DB_PATH" ;;
+                  esac
+                  echo "==> Cleaning stale SQLite WAL/SHM files for $DB_FILE..."
+                  rm -f "${DB_FILE}-wal" "${DB_FILE}-shm" "${DB_FILE}-journal"
+                fi
+              fi
+
               npx prisma db push --force-reset
               npx prisma db seed
             else
@@ -73,4 +87,4 @@ jobs:
             echo "==> Deployment completed successfully."
         env:
           VPS_DEPLOY_PATH: ${{ vars.VPS_DEPLOY_PATH }}
-          RESET_DB: ${{ inputs.reset_db || false }}
+          RESET_DB: ${{ inputs.reset_db || vars.RESET_DB || 'false' }}
