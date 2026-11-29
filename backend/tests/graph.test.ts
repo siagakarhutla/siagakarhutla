@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { MinPriorityQueue } from '../src/data-structures/MinPriorityQueue.js';
 import { RouteGraph } from '../src/data-structures/RouteGraph.js';
@@ -101,5 +102,63 @@ describe('RouteGraph (Adjacency List + Dijkstra/BFS/DFS + Edge Blockade)', () =>
     expect(comparison.bfs.found).toBe(true);
     expect(comparison.dfs.found).toBe(true);
     expect(comparison.alternatives.count).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Pre-baked OSM Trail Geometries Dataset (Issue 4)', () => {
+  const raw = readFileSync(new URL('../prisma/data/trail-geometries.json', import.meta.url), 'utf-8');
+  const dataset = JSON.parse(raw) as {
+    nodeCount: number;
+    edgeCount: number;
+    nodes: Array<{
+      id: string;
+      code: string;
+      name: string;
+      type: 'posko' | 'persimpangan' | 'titik_pantau';
+      regionId: string;
+      latitude: number;
+      longitude: number;
+    }>;
+    edges: Array<{
+      fromNodeId: string;
+      toNodeId: string;
+      distanceKm: number;
+      roadCondition: string;
+      geometry: [number, number][];
+    }>;
+  };
+
+  it('loads 30 aligned nodes and 30 weighted edges with valid polylines', () => {
+    expect(dataset.nodes.length).toBe(30);
+    expect(dataset.edges.length).toBe(30);
+
+    const nodeMap = new Map(dataset.nodes.map((n) => [n.id, n]));
+    for (const edge of dataset.edges) {
+      const u = nodeMap.get(edge.fromNodeId);
+      const v = nodeMap.get(edge.toNodeId);
+      expect(u).toBeDefined();
+      expect(v).toBeDefined();
+      expect(edge.distanceKm).toBeGreaterThan(0);
+      expect(edge.geometry.length).toBeGreaterThanOrEqual(2);
+      expect(edge.geometry[0]).toEqual([u!.latitude, u!.longitude]);
+      expect(edge.geometry[edge.geometry.length - 1]).toEqual([v!.latitude, v!.longitude]);
+    }
+  });
+
+  it('routes TRT-00 -> PNC-ARJ through real ridge junction PNC-J1 and reroutes on blockade', () => {
+    const graph = new RouteGraph();
+    for (const n of dataset.nodes) graph.addVertex(n);
+    for (const e of dataset.edges) graph.addEdge(e.fromNodeId, e.toNodeId, e.distanceKm, e.roadCondition);
+
+    const normal = graph.dijkstra('TRT-00', 'PNC-ARJ');
+    expect(normal.found).toBe(true);
+    expect(normal.path).toEqual(["TRT-00", "TRT-01", "TRT-02", "PNC-01", "PNC-02", "PNC-J1", "PNC-ARJ"]);
+    expect(normal.totalDistanceKm).toBe(11.99);
+
+    graph.toggleEdgeBlock('PNC-01', 'PNC-02', true);
+    const rerouted = graph.dijkstra('TRT-00', 'PNC-ARJ');
+    expect(rerouted.found).toBe(true);
+    expect(rerouted.path).toEqual(["TRT-00", "TRT-01", "TRT-02", "PNC-01", "PNC-K1", "SBR-04", "PNC-K2", "PNC-J1", "PNC-ARJ"]);
+    expect(rerouted.totalDistanceKm).toBe(15.59);
   });
 });

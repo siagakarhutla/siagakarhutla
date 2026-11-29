@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -25,6 +26,15 @@ interface EdgeSeed {
   toNodeId: string;
   distanceKm: number;
   roadCondition: string;
+  geometry: [number, number][];
+}
+
+interface TrailGeometriesDataset {
+  source: string;
+  nodeCount: number;
+  edgeCount: number;
+  nodes: NodeSeed[];
+  edges: EdgeSeed[];
 }
 
 // 4-Level Administrative & Forest Block Hierarchy for Tahura Raden Soerjo (Arjuno-Welirang)
@@ -51,88 +61,13 @@ const REGIONS: RegionSeed[] = [
   { id: 'BLK-SBR', name: 'Blok Jalur Sumberbrantas (Cangar)', level: 'blok_posko', parentId: 'REG-BMJ' },
 ];
 
-// 28 Geospatial Nodes (WGS84) extracted from official UPT Tahura Raden Soerjo trail maps
-const GRAPH_NODES: NodeSeed[] = [
-  // Via Lawang (6 nodes)
-  { id: 'LWG-00', code: 'LWG-00', name: 'Pos Pendakian Lawang', type: 'posko', regionId: 'BLK-LWG', latitude: -7.80874, longitude: 112.65985 },
-  { id: 'LWG-01', code: 'LWG-01', name: 'Pos 1 Wonosari', type: 'titik_pantau', regionId: 'BLK-LWG', latitude: -7.80228, longitude: 112.64270 },
-  { id: 'LWG-02', code: 'LWG-02', name: 'Pos 2 Lincing', type: 'titik_pantau', regionId: 'BLK-LWG', latitude: -7.79196, longitude: 112.62162 },
-  { id: 'LWG-03', code: 'LWG-03', name: 'Sabana', type: 'titik_pantau', regionId: 'BLK-LWG', latitude: -7.78811, longitude: 112.61056 },
-  { id: 'LWG-04', code: 'LWG-04', name: 'Pos 3 Mahapena', type: 'titik_pantau', regionId: 'BLK-LWG', latitude: -7.78141, longitude: 112.61130 },
-  { id: 'LWG-05', code: 'LWG-05', name: 'Pos 4 Gombes', type: 'titik_pantau', regionId: 'BLK-LWG', latitude: -7.77337, longitude: 112.60214 },
+// 30 Geospatial Nodes (WGS84) & 30 Weighted Undirected Trail Edges aligned with OpenStreetMap & UPT Tahura Raden Soerjo
+const trailDataset: TrailGeometriesDataset = JSON.parse(
+  readFileSync(new URL('./data/trail-geometries.json', import.meta.url), 'utf-8'),
+);
 
-  // Via Tambaksari (8 nodes)
-  { id: 'TMB-00', code: 'TMB-00', name: 'Pos Pendakian Tambaksari', type: 'posko', regionId: 'BLK-TMB', latitude: -7.78010, longitude: 112.64991 },
-  { id: 'TMB-01', code: 'TMB-01', name: 'Pos 1 Guo Onto Boego', type: 'titik_pantau', regionId: 'BLK-TMB', latitude: -7.77794, longitude: 112.64346 },
-  { id: 'TMB-02', code: 'TMB-02', name: 'Pos 2 Tampuono', type: 'titik_pantau', regionId: 'BLK-TMB', latitude: -7.77043, longitude: 112.63098 },
-  { id: 'TMB-03', code: 'TMB-03', name: 'Pos 3 Eyang Sakri', type: 'titik_pantau', regionId: 'BLK-TMB', latitude: -7.76907, longitude: 112.62972 },
-  { id: 'TMB-04', code: 'TMB-04', name: 'Pos 4 Eyang Semar', type: 'titik_pantau', regionId: 'BLK-TMB', latitude: -7.77159, longitude: 112.62252 },
-  { id: 'TMB-05', code: 'TMB-05', name: 'Pos 5 Makhutoromo', type: 'titik_pantau', regionId: 'BLK-TMB', latitude: -7.77041, longitude: 112.62006 },
-  { id: 'TMB-06', code: 'TMB-06', name: 'Pos 6 Candi Sepilar', type: 'titik_pantau', regionId: 'BLK-TMB', latitude: -7.76974, longitude: 112.61275 },
-  { id: 'TMB-07', code: 'TMB-07', name: 'Pos 7 Jawa Dipa', type: 'titik_pantau', regionId: 'BLK-TMB', latitude: -7.76536, longitude: 112.61351 },
-
-  // Via Tretes & Ridge (5 nodes)
-  { id: 'TRT-00', code: 'TRT-00', name: 'Pos Pendakian Tretes', type: 'posko', regionId: 'BLK-TRT', latitude: -7.70438, longitude: 112.62720 },
-  { id: 'TRT-01', code: 'TRT-01', name: 'Pos 1 Pet Bocor', type: 'titik_pantau', regionId: 'BLK-TRT', latitude: -7.70245, longitude: 112.62703 },
-  { id: 'TRT-02', code: 'TRT-02', name: 'Pos 2 Kopkopan', type: 'titik_pantau', regionId: 'BLK-TRT', latitude: -7.72220, longitude: 112.61675 },
-  { id: 'PNC-01', code: 'PNC-01', name: 'Pos 3 Camp Pondokan', type: 'persimpangan', regionId: 'BLK-PNC', latitude: -7.74342, longitude: 112.59487 },
-  { id: 'PNC-02', code: 'PNC-02', name: 'Camp 2 Lembah Kijang', type: 'persimpangan', regionId: 'BLK-PNC', latitude: -7.75073, longitude: 112.59662 },
-
-  // Via Sumberbrantas / Cangar (7 nodes)
-  { id: 'SBR-00', code: 'SBR-00', name: 'Pos Pendakian Sumberbrantas', type: 'posko', regionId: 'BLK-SBR', latitude: -7.75756, longitude: 112.52940 },
-  { id: 'SBR-01', code: 'SBR-01', name: 'Pos 1 Sumberbrantas', type: 'titik_pantau', regionId: 'BLK-SBR', latitude: -7.75463, longitude: 112.55094 },
-  { id: 'SBR-02', code: 'SBR-02', name: 'Pos 2 Sumberbrantas', type: 'titik_pantau', regionId: 'BLK-SBR', latitude: -7.74908, longitude: 112.56174 },
-  { id: 'SBR-03', code: 'SBR-03', name: 'Pos 3 Sumberbrantas', type: 'titik_pantau', regionId: 'BLK-SBR', latitude: -7.74597, longitude: 112.56962 },
-  { id: 'SBR-04', code: 'SBR-04', name: 'Camp Lembah Lengkean', type: 'persimpangan', regionId: 'BLK-SBR', latitude: -7.74586, longitude: 112.57974 },
-  { id: 'PNC-K1', code: 'PNC-K1', name: 'Puncak Kembar 1', type: 'persimpangan', regionId: 'BLK-SBR', latitude: -7.74296, longitude: 112.57805 },
-  { id: 'PNC-K2', code: 'PNC-K2', name: 'Puncak Kembar 2', type: 'persimpangan', regionId: 'BLK-SBR', latitude: -7.74980, longitude: 112.58143 },
-
-  // Summits (2 nodes)
-  { id: 'PNC-ARJ', code: 'PNC-ARJ', name: 'Puncak Arjuno', type: 'persimpangan', regionId: 'BLK-PNC', latitude: -7.76454, longitude: 112.59292 },
-  { id: 'PNC-WLR', code: 'PNC-WLR', name: 'Puncak Welirang', type: 'titik_pantau', regionId: 'BLK-PNC', latitude: -7.73089, longitude: 112.57491 },
-];
-
-// 29 Weighted Undirected Trail Edges (distance_km = Haversine * 1.25 mountain winding factor)
-const GRAPH_EDGES: EdgeSeed[] = [
-  // Via Lawang (6 edges)
-  { fromNodeId: 'LWG-00', toNodeId: 'LWG-01', distanceKm: 2.53, roadCondition: 'Jalan tanah perkebunan' },
-  { fromNodeId: 'LWG-01', toNodeId: 'LWG-02', distanceKm: 3.24, roadCondition: 'Setapak hutan menanjak' },
-  { fromNodeId: 'LWG-02', toNodeId: 'LWG-03', distanceKm: 1.61, roadCondition: 'Setapak sabana terbuka' },
-  { fromNodeId: 'LWG-03', toNodeId: 'LWG-04', distanceKm: 0.94, roadCondition: 'Setapak sabana–hutan' },
-  { fromNodeId: 'LWG-04', toNodeId: 'LWG-05', distanceKm: 1.69, roadCondition: 'Setapak hutan pegunungan' },
-  { fromNodeId: 'LWG-05', toNodeId: 'PNC-ARJ', distanceKm: 1.77, roadCondition: 'Jalur puncak berbatu' },
-
-  // Via Tambaksari (8 edges)
-  { fromNodeId: 'TMB-00', toNodeId: 'TMB-01', distanceKm: 0.94, roadCondition: 'Jalan makadam / setapak' },
-  { fromNodeId: 'TMB-01', toNodeId: 'TMB-02', distanceKm: 2.01, roadCondition: 'Setapak hutan' },
-  { fromNodeId: 'TMB-02', toNodeId: 'TMB-03', distanceKm: 0.26, roadCondition: 'Setapak landai' },
-  { fromNodeId: 'TMB-03', toNodeId: 'TMB-04', distanceKm: 1.05, roadCondition: 'Setapak hutan menanjak' },
-  { fromNodeId: 'TMB-04', toNodeId: 'TMB-05', distanceKm: 0.38, roadCondition: 'Setapak hutan' },
-  { fromNodeId: 'TMB-05', toNodeId: 'TMB-06', distanceKm: 1.01, roadCondition: 'Setapak hutan' },
-  { fromNodeId: 'TMB-06', toNodeId: 'TMB-07', distanceKm: 0.62, roadCondition: 'Setapak menanjak' },
-  { fromNodeId: 'TMB-07', toNodeId: 'PNC-ARJ', distanceKm: 2.84, roadCondition: 'Jalur punggungan terjal' },
-
-  // Via Tretes (3 edges)
-  { fromNodeId: 'TRT-00', toNodeId: 'TRT-01', distanceKm: 0.27, roadCondition: 'Jalan berbatu awal' },
-  { fromNodeId: 'TRT-01', toNodeId: 'TRT-02', distanceKm: 3.09, roadCondition: 'Jalur makadam menanjak' },
-  { fromNodeId: 'TRT-02', toNodeId: 'PNC-01', distanceKm: 4.22, roadCondition: 'Jalur makadam curam' },
-
-  // Via Sumberbrantas (4 edges)
-  { fromNodeId: 'SBR-00', toNodeId: 'SBR-01', distanceKm: 2.99, roadCondition: 'Jalan ladang & hutan' },
-  { fromNodeId: 'SBR-01', toNodeId: 'SBR-02', distanceKm: 1.68, roadCondition: 'Setapak hutan menanjak' },
-  { fromNodeId: 'SBR-02', toNodeId: 'SBR-03', distanceKm: 1.17, roadCondition: 'Setapak punggungan' },
-  { fromNodeId: 'SBR-03', toNodeId: 'SBR-04', distanceKm: 1.39, roadCondition: 'Setapak lembah' },
-
-  // Summit Interconnections (8 edges)
-  { fromNodeId: 'PNC-01', toNodeId: 'PNC-02', distanceKm: 1.04, roadCondition: 'Jalur datar lembah' },
-  { fromNodeId: 'PNC-01', toNodeId: 'PNC-K1', distanceKm: 2.32, roadCondition: 'Jalur punggungan batu' },
-  { fromNodeId: 'PNC-02', toNodeId: 'PNC-ARJ', distanceKm: 1.99, roadCondition: 'Jalur puncak menanjak' },
-  { fromNodeId: 'PNC-02', toNodeId: 'PNC-K2', distanceKm: 2.10, roadCondition: 'Jalur lintas punggungan' },
-  { fromNodeId: 'SBR-04', toNodeId: 'PNC-K1', distanceKm: 0.47, roadCondition: 'Setapak lereng Kembar 1' },
-  { fromNodeId: 'SBR-04', toNodeId: 'PNC-K2', distanceKm: 0.60, roadCondition: 'Setapak lereng Kembar 2' },
-  { fromNodeId: 'PNC-K1', toNodeId: 'PNC-WLR', distanceKm: 1.73, roadCondition: 'Jalur kawah berbatu' },
-  { fromNodeId: 'PNC-K2', toNodeId: 'PNC-ARJ', distanceKm: 2.59, roadCondition: 'Jalur punggungan puncak' },
-];
+const GRAPH_NODES: NodeSeed[] = trailDataset.nodes;
+const GRAPH_EDGES: EdgeSeed[] = trailDataset.edges;
 
 async function main(): Promise<void> {
   console.log('Seeding SiagaKarhutla database (Tahura Raden Soerjo)...');
@@ -147,7 +82,7 @@ async function main(): Promise<void> {
   }
   console.log(`Seeded ${REGIONS.length} regions (4-level hierarchy).`);
 
-  // 2. Seed 28 graph nodes
+  // 2. Seed 30 graph nodes
   for (const node of GRAPH_NODES) {
     await prisma.graphNode.upsert({
       where: { id: node.id },
@@ -164,8 +99,19 @@ async function main(): Promise<void> {
   }
   console.log(`Seeded ${GRAPH_NODES.length} graph nodes.`);
 
-  // 3. Seed 29 graph edges
+  // 3. Seed 30 graph edges with real OSM trail polylines and remove obsolete edges
+  const validEdgePairs = new Set(GRAPH_EDGES.map((e) => `${e.fromNodeId}::${e.toNodeId}`));
+  const existingEdges = await prisma.graphEdge.findMany({
+    select: { id: true, fromNodeId: true, toNodeId: true },
+  });
+  for (const existing of existingEdges) {
+    if (!validEdgePairs.has(`${existing.fromNodeId}::${existing.toNodeId}`)) {
+      await prisma.graphEdge.delete({ where: { id: existing.id } });
+    }
+  }
+
   for (const edge of GRAPH_EDGES) {
+    const geometryJson = JSON.stringify(edge.geometry);
     await prisma.graphEdge.upsert({
       where: {
         fromNodeId_toNodeId: {
@@ -176,14 +122,19 @@ async function main(): Promise<void> {
       update: {
         distanceKm: edge.distanceKm,
         roadCondition: edge.roadCondition,
+        geometryJson,
       },
       create: {
-        ...edge,
+        fromNodeId: edge.fromNodeId,
+        toNodeId: edge.toNodeId,
+        distanceKm: edge.distanceKm,
+        roadCondition: edge.roadCondition,
+        geometryJson,
         isBlocked: false,
       },
     });
   }
-  console.log(`Seeded ${GRAPH_EDGES.length} graph edges.`);
+  console.log(`Seeded ${GRAPH_EDGES.length} graph edges with OSM polyline geometry.`);
 
   // 4. Seed demo users (3 primary roles + 2 additional TRC responders for dispatch variety)
   const adminHash = await bcrypt.hash('admin123', 10);

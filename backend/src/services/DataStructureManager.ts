@@ -52,7 +52,110 @@ class DataStructureManager {
     { tempC: number; smokePpm: number; humidityPct: number; soilMoisturePct: number }
   >();
 
+  /** Separated GIS polyline layer mapped by canonical undirected edge key (`u::v`). */
+  private edgeGeometries = new Map<
+    string,
+    { fromNodeId: string; toNodeId: string; coords: [number, number][] }
+  >();
+
   private isHydrated = false;
+
+  private makeEdgeKey(u: string, v: string): string {
+    return u < v ? `${u}::${v}` : `${v}::${u}`;
+  }
+
+  /** Parse stored JSON polyline safely, returning null if malformed. */
+  private parseGeometryJson(raw: string | null | undefined): [number, number][] | null {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (
+        Array.isArray(parsed) &&
+        parsed.length >= 2 &&
+        parsed.every(
+          (pt) =>
+            Array.isArray(pt) &&
+            pt.length === 2 &&
+            typeof pt[0] === 'number' &&
+            typeof pt[1] === 'number',
+        )
+      ) {
+        return parsed as [number, number][];
+      }
+    } catch {
+      // Fallback to straight line between endpoints if JSON is invalid
+    }
+    return null;
+  }
+
+  /** Retrieve oriented polyline coordinates from `fromNodeId` to `toNodeId`. */
+  public getEdgeGeometry(fromNodeId: string, toNodeId: string): [number, number][] {
+    const key = this.makeEdgeKey(fromNodeId, toNodeId);
+    const stored = this.edgeGeometries.get(key);
+    if (stored && stored.coords.length >= 2) {
+      if (stored.fromNodeId === fromNodeId && stored.toNodeId === toNodeId) {
+        return stored.coords.map((pt) => [pt[0], pt[1]] as [number, number]);
+      }
+      return [...stored.coords].reverse().map((pt) => [pt[0], pt[1]] as [number, number]);
+    }
+    const u = this.routeGraph.getVertex(fromNodeId);
+    const v = this.routeGraph.getVertex(toNodeId);
+    if (u && v) {
+      return [
+        [u.latitude, u.longitude],
+        [v.latitude, v.longitude],
+      ];
+    }
+    return [];
+  }
+
+  /** Stitch consecutive edge polylines along a logical RouteGraph node path. */
+  public buildRouteGeometry(path: string[]): [number, number][] {
+    if (path.length < 2) return [];
+    const stitched: [number, number][] = [];
+    for (let i = 0; i < path.length - 1; i += 1) {
+      const segment = this.getEdgeGeometry(path[i], path[i + 1]);
+      if (segment.length === 0) continue;
+      if (stitched.length > 0) {
+        stitched.push(...segment.slice(1));
+      } else {
+        stitched.push(...segment);
+      }
+    }
+    return stitched;
+  }
+
+  /** Return pure RouteGraph snapshot enriched with separated GIS edge polylines. */
+  public getGraphSnapshotWithGeometry() {
+    const snap = this.routeGraph.getSnapshot();
+    return {
+      ...snap,
+      edges: snap.edges.map((edge) => ({
+        ...edge,
+        geometry: this.getEdgeGeometry(edge.fromNodeId, edge.toNodeId),
+      })),
+    };
+  }
+
+  /** Run RouteGraph algorithm comparison and attach stitched trail polylines for map rendering. */
+  public optimizeRouteWithGeometry(start: string, end: string) {
+    const comparison = this.routeGraph.compareAlgorithms(start, end);
+    return {
+      ...comparison,
+      dijkstra: {
+        ...comparison.dijkstra,
+        routeGeometry: comparison.dijkstra.found ? this.buildRouteGeometry(comparison.dijkstra.path) : [],
+      },
+      bfs: {
+        ...comparison.bfs,
+        routeGeometry: comparison.bfs.found ? this.buildRouteGeometry(comparison.bfs.path) : [],
+      },
+      dfs: {
+        ...comparison.dfs,
+        routeGeometry: comparison.dfs.found ? this.buildRouteGeometry(comparison.dfs.path) : [],
+      },
+    };
+  }
 
   /** Deterministically rebuild all in-memory data structures from SQLite. */
   public async hydrateDataStructures(): Promise<void> {
@@ -60,6 +163,7 @@ class DataStructureManager {
     this.reportQueue.clear(true);
     this.patrolList.clear();
     this.routeGraph.clear();
+    this.edgeGeometries.clear();
     this.regionTree.root = null;
     this.latestTelemetry.clear();
 
@@ -102,7 +206,7 @@ class DataStructureManager {
       });
     }
 
-    // 3. Hydrate RouteGraph edges (including isBlocked status)
+    // 3. Hydrate RouteGraph edges (pure logical graph) and separated GIS polyline cache
     const graphEdges = await prisma.graphEdge.findMany();
     for (const edge of graphEdges) {
       this.routeGraph.addEdge(
@@ -113,6 +217,14 @@ class DataStructureManager {
         edge.isBlocked,
         edge.id,
       );
+      const parsedCoords = this.parseGeometryJson(edge.geometryJson);
+      if (parsedCoords) {
+        this.edgeGeometries.set(this.makeEdgeKey(edge.fromNodeId, edge.toNodeId), {
+          fromNodeId: edge.fromNodeId,
+          toNodeId: edge.toNodeId,
+          coords: parsedCoords,
+        });
+      }
     }
 
     // 4. Hydrate ReportQueue (hotspots with status = 'menunggu', ordered createdAt ASC)
@@ -907,7 +1019,7 @@ class DataStructureManager {
       }),
     ]);
 
-    const graphSnapshot = this.routeGraph.getSnapshot();
+    const graphSnapshot = this.getGraphSnapshotWithGeometry();
     const nodesWithTelemetry = graphSnapshot.vertices.map((v) => {
       const s = summaries.get(v.id);
       const nodeActiveCandidates = hotspots.filter(

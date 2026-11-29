@@ -5,7 +5,7 @@ const STEPS = [
   {
     num: '01',
     title: 'Inisialisasi & Hydration SQLite WAL',
-    desc: 'Saat server Express menyala (PM2 fork mode, 1 proses tunggal), seluruh 13 wilayah, 28 node WGS84, 29 ruas jalan, antrean, dan riwayat dibangun ulang secara deterministik ke 6 struktur data di memori.',
+    desc: 'Saat server Express menyala (PM2 fork mode, 1 proses tunggal), seluruh 13 wilayah, 30 node WGS84, 30 ruas jalan (beserta geometri polyline jalur OSM), antrean, dan riwayat dibangun ulang secara deterministik ke 6 struktur data di memori.',
     icon: ShieldCheck,
   },
   {
@@ -62,7 +62,7 @@ const BIG_O_TABLE = [
   {
     ds: '4. General N-ary Tree',
     cls: 'RegionTree + RegionTreeNode',
-    role: 'Hierarki 4 level wilayah Tahura Raden Soerjo hingga 28 titik pantau.',
+    role: 'Hierarki 4 level wilayah Tahura Raden Soerjo hingga 30 titik pantau.',
     complexity: 'Traversal & pencarian simpul: O(n)',
   },
   {

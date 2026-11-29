@@ -36,7 +36,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     runOptimize(startId, endId);
   }, [startId, endId, snapshot.graph.blockedEdgeCount]);
 
-  // Project WGS84 lat/lng of 28 nodes onto 760x420 SVG viewport
+  // Project WGS84 lat/lng of 30 nodes onto 760x420 SVG viewport
   const projected = useMemo(() => {
     const vertices = snapshot.graph.vertices;
     if (vertices.length === 0) return new Map<string, { x: number; y: number }>();
@@ -99,7 +99,10 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
 
   const handleShowOnMap = () => {
     if (!comparison?.dijkstra.found) return;
-    const coords: [number, number][] = comparison.dijkstra.pathDetails.map((p) => [p.latitude, p.longitude]);
+    const coords: [number, number][] =
+      comparison.dijkstra.routeGeometry && comparison.dijkstra.routeGeometry.length >= 2
+        ? comparison.dijkstra.routeGeometry
+        : comparison.dijkstra.pathDetails.map((p) => [p.latitude, p.longitude]);
     onShowRouteOnMap(coords);
   };
 

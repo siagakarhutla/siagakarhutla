@@ -57,7 +57,7 @@ Mengelola daftar dinamis hotspot aktif pada `CircularHotspotLinkedList` (*Doubly
 | Method | Endpoint | Akses | Body / Parameter | Deskripsi |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/hotspots` | Login | Query: `status?`, `assignedToMe?` | Daftar seluruh hotspot beserta relasi titik, wilayah, dan regu TRC. |
-| `GET` | `/api/hotspots/nodes` | Login | — | Seluruh 28 titik pantau WGS84 beserta status visual, suhu, asap, dan Kesehatan Kawasan (%). |
+| `GET` | `/api/hotspots/nodes` | Login | — | Seluruh 30 titik pantau WGS84 beserta status visual, suhu, asap, dan Kesehatan Kawasan (%). |
 | `PATCH` | `/api/hotspots/:id/status` | Admin, Responder | `{ status, assignedResponderId?, severity?, tempC?, smokePpm?, humidityPct?, soilMoisturePct? }` | Memperbarui status hotspot (`menunggu`/`aktif`/`dipadamkan`/`padam`) dan telemetri opsional secara DB-first lalu menyinkronkan Queue, Linked List, & Stack. |
 | `GET` | `/api/hotspots/patrol` | Login | — | Snapshot `CircularHotspotLinkedList` termasuk `currentPatrol`, `headId`, dan `tailId`. |
 | `POST` | `/api/hotspots/patrol/next` | Admin, Responder | — | Menggerakkan kursor patroli searah jarum jam (`currentPatrol.next`) dalam $O(1)$. |
@@ -71,8 +71,8 @@ Menggunakan kelas `RouteGraph` (*Adjacency List*) dan `MinPriorityQueue` (*Binar
 
 | Method | Endpoint | Akses | Body / Parameter | Deskripsi |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/routes/graph` | Login | — | Mengembalikan 28 simpul, 29 ruas (termasuk status `isBlocked`), dan struktur `adjacencyList`. |
-| `GET` | `/api/routes/optimize` | Login | Query: `start`, `end` | Membandingkan hasil **Dijkstra** ($O((V+E)\log V)$), **BFS** ($O(V+E)$), **DFS** ($O(V+E)$), dan jumlah jalur alternatif rekursif lengkap dengan `stepCount` dan `executionTimeMs`. |
+| `GET` | `/api/routes/graph` | Login | — | Mengembalikan 30 simpul, 30 ruas (termasuk status `isBlocked` dan array polyline `geometry`), dan struktur `adjacencyList`. |
+| `GET` | `/api/routes/optimize` | Login | Query: `start`, `end` | Membandingkan hasil **Dijkstra** ($O((V+E)\log V)$), **BFS** ($O(V+E)$), **DFS** ($O(V+E)$), dan jumlah jalur alternatif rekursif lengkap dengan `routeGeometry` (polyline gabungan jalur OSM), `stepCount`, dan `executionTimeMs`. |
 | `POST` | `/api/routes/edges/toggle-block` | Admin, Responder | `{ fromNodeId, toNodeId, isBlocked? }` | Menutup/membuka ruas jalan akibat api/pohon tumbang (DB-first lalu memperbarui graf). |
 | `POST` | `/api/routes/edges/unblock-all` | Admin, Responder | — | Membuka kembali seluruh ruas jalan yang sedang terblokir. |
 

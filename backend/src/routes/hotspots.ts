@@ -27,7 +27,7 @@ hotspotsRouter.get('/', requireAuth, async (req: AuthenticatedRequest, res: Resp
   res.json({ hotspots });
 });
 
-/** GET /api/hotspots/nodes - List all 28 geospatial nodes with live telemetry status */
+/** GET /api/hotspots/nodes - List all 30 geospatial nodes with live telemetry status */
 hotspotsRouter.get('/nodes', requireAuth, async (_req: AuthenticatedRequest, res: Response) => {
   const snapshot = await dsManager.getFullStateSnapshot();
   res.json({
