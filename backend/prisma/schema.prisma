@@ -60,6 +60,7 @@ model GraphEdge {
   distanceKm    Float     @map("distance_km")
   roadCondition String    @map("road_condition")
   isBlocked     Boolean   @default(false) @map("is_blocked")
+  geometryJson  String?   @map("geometry_json")
 
   fromNode      GraphNode @relation("EdgeFromNode", fields: [fromNodeId], references: [id], onDelete: Cascade)
   toNode        GraphNode @relation("EdgeToNode", fields: [toNodeId], references: [id], onDelete: Cascade)

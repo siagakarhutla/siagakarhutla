@@ -4,9 +4,9 @@ import { dsManager } from '../services/DataStructureManager.js';
 
 export const routesRouter = Router();
 
-/** GET /api/routes/graph - Return full graph vertices, edges, and adjacency list */
+/** GET /api/routes/graph - Return full graph vertices, edges (with trail polylines), and adjacency list */
 routesRouter.get('/graph', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
-  res.json(dsManager.routeGraph.getSnapshot());
+  res.json(dsManager.getGraphSnapshotWithGeometry());
 });
 
 /** GET /api/routes/optimize?start=TRT-00&end=PNC-ARJ - Compare Dijkstra, BFS, DFS & alternatives */
@@ -17,7 +17,7 @@ routesRouter.get('/optimize', requireAuth, (req: AuthenticatedRequest, res: Resp
     return;
   }
 
-  const comparison = dsManager.routeGraph.compareAlgorithms(start, end);
+  const comparison = dsManager.optimizeRouteWithGeometry(start, end);
   res.json({
     start,
     end,
@@ -46,7 +46,7 @@ routesRouter.post(
       const edge = await dsManager.toggleEdgeBlockade(fromNodeId, toNodeId, isBlocked);
       res.json({
         edge,
-        graph: dsManager.routeGraph.getSnapshot(),
+        graph: dsManager.getGraphSnapshotWithGeometry(),
       });
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Gagal mengubah status blokade jalan.' });
@@ -63,7 +63,7 @@ routesRouter.post(
     const result = await dsManager.unblockAllEdges();
     res.json({
       ...result,
-      graph: dsManager.routeGraph.getSnapshot(),
+      graph: dsManager.getGraphSnapshotWithGeometry(),
     });
   },
 );

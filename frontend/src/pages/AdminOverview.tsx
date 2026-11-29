@@ -224,7 +224,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onOpenCommandCente
           </div>
         </section>
 
-        {/* All 28 Sensor Nodes Table */}
+        {/* All 30 Sensor Nodes Table */}
         <section className="bg-white rounded-2xl border border-slate-200 p-5">
           <h2 className="text-base font-bold text-slate-900 mb-3">
             Daftar Seluruh Titik Sensor Tahura Raden Soerjo ({nodes.length} Node)

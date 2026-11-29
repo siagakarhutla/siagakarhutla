@@ -1,5 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Route as RouteIcon, Unlock, Map as MapIcon, ChevronDown, ChevronUp, AlertOctagon } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Route as RouteIcon,
+  Unlock,
+  Map as MapIcon,
+  ChevronDown,
+  ChevronUp,
+  AlertOctagon,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+} from 'lucide-react';
 import { FullSystemSnapshot, RouteComparisonResponse } from '../types';
 import { apiRequest } from '../lib/api';
 
@@ -19,6 +29,53 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
   const [comparison, setComparison] = useState<RouteComparisonResponse | null>(null);
   const [showAdj, setShowAdj] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragStartRef = useRef<{ clientX: number; clientY: number; panX: number; panY: number } | null>(null);
+  const didDragRef = useRef(false);
+
+  const clampZoom = (next: number) => Math.min(4.5, Math.max(0.85, Number(next.toFixed(2))));
+
+  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+    setZoom((z) => clampZoom(z * factor));
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return;
+    setIsDragging(true);
+    didDragRef.current = false;
+    dragStartRef.current = { clientX: e.clientX, clientY: e.clientY, panX: pan.x, panY: pan.y };
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!isDragging || !dragStartRef.current || !svgRef.current) return;
+    const dxPx = e.clientX - dragStartRef.current.clientX;
+    const dyPx = e.clientY - dragStartRef.current.clientY;
+    if (Math.hypot(dxPx, dyPx) > 4) {
+      didDragRef.current = true;
+    }
+    const rect = svgRef.current.getBoundingClientRect();
+    const scaleX = (760 / zoom) / (rect.width || 760);
+    const scaleY = (420 / zoom) / (rect.height || 420);
+    setPan({
+      x: dragStartRef.current.panX + dxPx * scaleX,
+      y: dragStartRef.current.panY + dyPx * scaleY,
+    });
+  };
+
+  const handleMouseUpOrLeave = () => {
+    setIsDragging(false);
+    dragStartRef.current = null;
+  };
+
+  const handleResetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
 
   const runOptimize = async (s = startId, e = endId) => {
     setBusy(true);
@@ -36,7 +93,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     runOptimize(startId, endId);
   }, [startId, endId, snapshot.graph.blockedEdgeCount]);
 
-  // Project WGS84 lat/lng of 28 nodes onto 760x420 SVG viewport
+  // Project WGS84 lat/lng of 30 nodes onto 760x420 SVG viewport
   const projected = useMemo(() => {
     const vertices = snapshot.graph.vertices;
     if (vertices.length === 0) return new Map<string, { x: number; y: number }>();
@@ -99,7 +156,10 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
 
   const handleShowOnMap = () => {
     if (!comparison?.dijkstra.found) return;
-    const coords: [number, number][] = comparison.dijkstra.pathDetails.map((p) => [p.latitude, p.longitude]);
+    const coords: [number, number][] =
+      comparison.dijkstra.routeGeometry && comparison.dijkstra.routeGeometry.length >= 2
+        ? comparison.dijkstra.routeGeometry
+        : comparison.dijkstra.pathDetails.map((p) => [p.latitude, p.longitude]);
     onShowRouteOnMap(coords);
   };
 
@@ -174,105 +234,198 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
         </div>
       </div>
 
-      {/* Interactive SVG Graph Canvas */}
-      <div className="rounded-2xl bg-slate-950 border border-slate-800 p-3 overflow-x-auto">
-        <div className="text-[11px] text-slate-300 mb-2 flex items-center justify-between px-1">
+      {/* Interactive SVG Graph Canvas (Zoomable & Pannable) */}
+      <div className="rounded-2xl bg-slate-950 border border-slate-800 p-3 overflow-hidden">
+        <div className="text-[11px] text-slate-300 mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
           <span className="flex items-center gap-1.5">
             <AlertOctagon className="w-3.5 h-3.5 text-red-400" />
-            <strong>Klik garis ruas jalan</strong> pada kanvas untuk simulasi blokade api / pohon tumbang (otomatis recalculation).
+            <strong>Klik garis ruas jalan</strong> untuk simulasi blokade • <strong>Scroll</strong> untuk zoom • <strong>Drag</strong> untuk geser.
           </span>
-          <span className="font-mono text-emerald-400">
-            V={snapshot.graph.vertexCount} • E={snapshot.graph.edgeCount} • Blokir={snapshot.graph.blockedEdgeCount}
-          </span>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg px-1.5 py-0.5">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => clampZoom(z / 1.25))}
+                title="Perkecil"
+                className="p-1 text-slate-300 hover:text-white"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <span className="font-mono text-[10px] text-slate-300 min-w-[38px] text-center">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => clampZoom(z * 1.25))}
+                title="Perbesar"
+                className="p-1 text-slate-300 hover:text-white"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleResetView}
+                title="Reset tampilan"
+                className="p-1 text-slate-300 hover:text-white border-l border-slate-700 ml-0.5 pl-1.5"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            </div>
+            <span className="font-mono text-emerald-400">
+              V={snapshot.graph.vertexCount} • E={snapshot.graph.edgeCount} • Blokir={snapshot.graph.blockedEdgeCount}
+            </span>
+          </div>
         </div>
 
-        <svg viewBox="0 0 760 420" className="w-full h-auto min-w-[660px] select-none">
-          {/* Edges */}
-          {snapshot.graph.edges.map((edge) => {
-            const p1 = projected.get(edge.fromNodeId);
-            const p2 = projected.get(edge.toNodeId);
-            if (!p1 || !p2) return null;
-            const key =
-              edge.fromNodeId < edge.toNodeId
-                ? `${edge.fromNodeId}::${edge.toNodeId}`
-                : `${edge.toNodeId}::${edge.fromNodeId}`;
-            const onDijkstra = dijkstraEdgeSet.has(key);
-            const mx = (p1.x + p2.x) / 2;
-            const my = (p1.y + p2.y) / 2;
+        {(() => {
+          const vbW = 760 / zoom;
+          const vbH = 420 / zoom;
+          const vbX = (760 - vbW) / 2 - pan.x;
+          const vbY = (420 - vbH) / 2 - pan.y;
+          const inv = 1 / Math.pow(zoom, 0.65);
 
-            return (
-              <g
-                key={edge.id}
-                className="cursor-pointer group"
-                onClick={() => handleToggleEdge(edge.fromNodeId, edge.toNodeId)}
-              >
-                {/* Invisible wider hit target */}
-                <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="transparent" strokeWidth="14" />
-                <line
-                  x1={p1.x}
-                  y1={p1.y}
-                  x2={p2.x}
-                  y2={p2.y}
-                  stroke={edge.isBlocked ? '#ef4444' : onDijkstra ? '#3b82f6' : '#475569'}
-                  strokeWidth={edge.isBlocked ? 3 : onDijkstra ? 3.5 : 1.8}
-                  strokeDasharray={edge.isBlocked ? '5 5' : undefined}
-                />
-                <rect x={mx - 15} y={my - 8} width="30" height="14" rx="4" fill="#0f172a" fillOpacity="0.88" />
-                <text
-                  x={mx}
-                  y={my + 2}
-                  textAnchor="middle"
-                  fontSize="8.5"
-                  fontFamily="monospace"
-                  fill={edge.isBlocked ? '#fca5a5' : onDijkstra ? '#93c5fd' : '#94a3b8'}
-                >
-                  {edge.isBlocked ? 'BLOK' : `${edge.distanceKm}`}
-                </text>
-              </g>
-            );
-          })}
+          return (
+            <svg
+              ref={svgRef}
+              viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
+              onWheel={handleWheel}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUpOrLeave}
+              onMouseLeave={handleMouseUpOrLeave}
+              className={`w-full h-[420px] select-none touch-none ${
+                isDragging ? 'cursor-grabbing' : 'cursor-grab'
+              }`}
+            >
+              {/* Edges */}
+              {snapshot.graph.edges.map((edge) => {
+                const p1 = projected.get(edge.fromNodeId);
+                const p2 = projected.get(edge.toNodeId);
+                if (!p1 || !p2) return null;
+                const key =
+                  edge.fromNodeId < edge.toNodeId
+                    ? `${edge.fromNodeId}::${edge.toNodeId}`
+                    : `${edge.toNodeId}::${edge.fromNodeId}`;
+                const onDijkstra = dijkstraEdgeSet.has(key);
 
-          {/* Vertices */}
-          {snapshot.graph.vertices.map((v) => {
-            const pos = projected.get(v.id);
-            if (!pos) return null;
-            const isStart = v.id === startId;
-            const isEnd = v.id === endId;
-            const fill = isStart
-              ? '#10b981'
-              : isEnd
-              ? '#ef4444'
-              : v.type === 'posko'
-              ? '#059669'
-              : v.type === 'persimpangan'
-              ? '#f59e0b'
-              : '#cbd5e1';
+                // Curve the Lawang eastern bypass (LWG-02 <-> LWG-04) outward so it does not overlap LWG-03 Sabana
+                const isCurvedBypass = key === 'LWG-02::LWG-04';
+                let pathD = `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
+                let mx = (p1.x + p2.x) / 2;
+                let my = (p1.y + p2.y) / 2;
 
-            return (
-              <g key={v.id}>
-                <circle
-                  cx={pos.x}
-                  cy={pos.y}
-                  r={isStart || isEnd ? 8 : v.type === 'posko' ? 6.5 : 5}
-                  fill={fill}
-                  stroke="#0f172a"
-                  strokeWidth="2"
-                />
-                <text
-                  x={pos.x}
-                  y={pos.y - 9}
-                  textAnchor="middle"
-                  fontSize="8.5"
-                  fontWeight={isStart || isEnd ? 'bold' : 'normal'}
-                  fill={isStart ? '#6ee7b7' : isEnd ? '#fca5a5' : '#e2e8f0'}
-                  fontFamily="monospace"
-                >
-                  {v.code}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+                if (isCurvedBypass) {
+                  const dx = p2.x - p1.x;
+                  const dy = p2.y - p1.y;
+                  const len = Math.hypot(dx, dy) || 1;
+                  // Perpendicular normal pointing northeast (east/up of LWG-03 Sabana)
+                  let nx = -dy / len;
+                  let ny = dx / len;
+                  if (nx < 0) {
+                    nx = -nx;
+                    ny = -ny;
+                  }
+                  const offset = 34;
+                  const cx = mx + nx * offset;
+                  const cy = my + ny * offset;
+                  pathD = `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`;
+                  // Exact midpoint on quadratic Bezier at t = 0.5
+                  mx = 0.25 * p1.x + 0.5 * cx + 0.25 * p2.x;
+                  my = 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y;
+                }
+
+                const strokeColor = edge.isBlocked ? '#ef4444' : onDijkstra ? '#3b82f6' : '#475569';
+                const strokeW = (edge.isBlocked ? 3 : onDijkstra ? 3.5 : 1.8) * inv;
+                const badgeW = 30 * inv;
+                const badgeH = 14 * inv;
+
+                return (
+                  <g
+                    key={edge.id}
+                    className="cursor-pointer group"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (didDragRef.current) return;
+                      handleToggleEdge(edge.fromNodeId, edge.toNodeId);
+                    }}
+                  >
+                    {/* Invisible wider hit target */}
+                    <path d={pathD} fill="none" stroke="transparent" strokeWidth={14 * inv} />
+                    <path
+                      d={pathD}
+                      fill="none"
+                      stroke={strokeColor}
+                      strokeWidth={strokeW}
+                      strokeDasharray={edge.isBlocked ? `${5 * inv} ${5 * inv}` : undefined}
+                    />
+                    <rect
+                      x={mx - badgeW / 2}
+                      y={my - badgeH / 2}
+                      width={badgeW}
+                      height={badgeH}
+                      rx={4 * inv}
+                      fill="#0f172a"
+                      fillOpacity="0.9"
+                    />
+                    <text
+                      x={mx}
+                      y={my + 2.5 * inv}
+                      textAnchor="middle"
+                      fontSize={8.5 * inv}
+                      fontFamily="monospace"
+                      fill={edge.isBlocked ? '#fca5a5' : onDijkstra ? '#93c5fd' : '#94a3b8'}
+                      style={{ pointerEvents: 'none' }}
+                    >
+                      {edge.isBlocked ? 'BLOK' : `${edge.distanceKm}`}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Vertices (pointer-events disabled so labels never block clicking short edges) */}
+              {snapshot.graph.vertices.map((v) => {
+                const pos = projected.get(v.id);
+                if (!pos) return null;
+                const isStart = v.id === startId;
+                const isEnd = v.id === endId;
+                const fill = isStart
+                  ? '#10b981'
+                  : isEnd
+                  ? '#ef4444'
+                  : v.type === 'posko'
+                  ? '#059669'
+                  : v.type === 'persimpangan'
+                  ? '#f59e0b'
+                  : '#cbd5e1';
+                const radius = (isStart || isEnd ? 7.5 : v.type === 'posko' ? 6 : 4.5) * inv;
+
+                return (
+                  <g key={v.id} style={{ pointerEvents: 'none' }}>
+                    <circle
+                      cx={pos.x}
+                      cy={pos.y}
+                      r={radius}
+                      fill={fill}
+                      stroke="#0f172a"
+                      strokeWidth={1.8 * inv}
+                    />
+                    <text
+                      x={pos.x}
+                      y={pos.y - radius - 3 * inv}
+                      textAnchor="middle"
+                      fontSize={8.5 * inv}
+                      fontWeight={isStart || isEnd ? 'bold' : 'normal'}
+                      fill={isStart ? '#6ee7b7' : isEnd ? '#fca5a5' : '#e2e8f0'}
+                      fontFamily="monospace"
+                    >
+                      {v.code}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          );
+        })()}
       </div>
 
       {/* Dijkstra vs BFS vs DFS Comparison Metrics */}

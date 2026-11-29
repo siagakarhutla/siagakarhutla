@@ -6,6 +6,7 @@ import { UserRole } from '../types';
 
 interface PublicStats {
   monitorNodes: number;
+  trailEdges?: number;
   activeResponders: number;
   activeHotspots: number;
   rolesCount: number;
@@ -52,7 +53,8 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [stats, setStats] = useState<PublicStats>({
-    monitorNodes: 28,
+    monitorNodes: 30,
+    trailEdges: 31,
     activeResponders: 3,
     activeHotspots: 3,
     rolesCount: 3,
@@ -112,7 +114,7 @@ export const LoginPage: React.FC = () => {
             <p className="mt-4 text-slate-300 text-sm lg:text-base leading-relaxed">
               Mengintegrasikan 6 struktur data murni (Stack Undo/Redo, Queue FIFO O(1), Doubly Circular
               Linked List Patroli, N-ary RegionTree, Rekursif Backtracking, dan Graf Dijkstra Min-Heap)
-              pada jaringan 28 titik jalur pendakian Gunung Arjuno–Welirang.
+              pada jaringan {stats.monitorNodes} titik jalur pendakian Gunung Arjuno–Welirang.
             </p>
           </div>
 
@@ -122,7 +124,7 @@ export const LoginPage: React.FC = () => {
                 <MapPin className="w-4 h-4" /> Titik Pantau &amp; Posko
               </div>
               <div className="mt-1.5 text-2xl font-bold">{stats.monitorNodes} Node</div>
-              <div className="text-xs text-slate-400">29 ruas jalur berbobot (km)</div>
+              <div className="text-xs text-slate-400">{stats.trailEdges ?? 31} ruas jalur berbobot (km)</div>
             </div>
             <div className="rounded-xl bg-white/5 border border-white/10 p-4">
               <div className="flex items-center gap-2 text-orange-300 text-xs font-medium">

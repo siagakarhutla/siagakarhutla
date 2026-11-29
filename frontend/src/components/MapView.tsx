@@ -167,7 +167,10 @@ export const MapView: React.FC<MapViewProps> = ({
         `/routes/optimize?start=${encodeURIComponent(originPost)}&end=${encodeURIComponent(target)}`,
       );
       if (route.dijkstra.found) {
-        const coords: [number, number][] = route.dijkstra.pathDetails.map((p) => [p.latitude, p.longitude]);
+        const coords: [number, number][] =
+          route.dijkstra.routeGeometry && route.dijkstra.routeGeometry.length >= 2
+            ? route.dijkstra.routeGeometry
+            : route.dijkstra.pathDetails.map((p) => [p.latitude, p.longitude]);
         setActiveRouteCoords(coords);
         setFleet({
           responderId: responder?.id ?? 'trc-1',
@@ -335,18 +338,22 @@ export const MapView: React.FC<MapViewProps> = ({
             />
             <FlyToNode node={focusedNode} />
 
-            {/* 29 Trail Edges */}
+            {/* 31 Trail Edges (rendered along OSM trail polylines) */}
             {snapshot.edges.map((edge) => {
               const u = nodeById.get(edge.fromNodeId);
               const v = nodeById.get(edge.toNodeId);
               if (!u || !v) return null;
+              const positions: [number, number][] =
+                edge.geometry && edge.geometry.length >= 2
+                  ? edge.geometry
+                  : [
+                      [u.latitude, u.longitude],
+                      [v.latitude, v.longitude],
+                    ];
               return (
                 <Polyline
                   key={edge.id}
-                  positions={[
-                    [u.latitude, u.longitude],
-                    [v.latitude, v.longitude],
-                  ]}
+                  positions={positions}
                   pathOptions={{
                     color: edge.isBlocked ? '#dc2626' : '#475569',
                     weight: edge.isBlocked ? 3.5 : 2,
@@ -378,7 +385,7 @@ export const MapView: React.FC<MapViewProps> = ({
               </CircleMarker>
             )}
 
-            {/* 28 Monitor Nodes */}
+            {/* 30 Monitor Nodes */}
             {filteredNodes.map((node) => {
               const style = getMarkerStyle(node);
               const isPatrolCursor = node.id === patrolNodeId;

@@ -45,14 +45,16 @@ app.get('/api/health', (_req, res) => {
 /** Public live summary stats for the Split-Screen Login page */
 app.get('/api/public/stats', async (_req, res) => {
   try {
-    const [nodeCount, responderCount, activeHotspotCount] = await Promise.all([
+    const [nodeCount, edgeCount, responderCount, activeHotspotCount] = await Promise.all([
       prisma.graphNode.count(),
+      prisma.graphEdge.count(),
       prisma.user.count({ where: { role: 'responder' } }),
       prisma.hotspot.count({ where: { status: { in: ['aktif', 'dipadamkan'] } } }),
     ]);
 
     res.json({
       monitorNodes: nodeCount,
+      trailEdges: edgeCount,
       activeResponders: responderCount,
       activeHotspots: activeHotspotCount,
       rolesCount: 3,
@@ -60,7 +62,8 @@ app.get('/api/public/stats', async (_req, res) => {
     });
   } catch {
     res.json({
-      monitorNodes: 28,
+      monitorNodes: 30,
+      trailEdges: 31,
       activeResponders: 3,
       activeHotspots: 3,
       rolesCount: 3,

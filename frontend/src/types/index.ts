@@ -41,6 +41,7 @@ export interface GraphEdge {
   distanceKm: number;
   roadCondition: string;
   isBlocked: boolean;
+  geometry?: [number, number][];
 }
 
 export interface HotspotRecord {
@@ -176,6 +177,7 @@ export interface RouteAlgorithmResult {
   endId: string;
   path: string[];
   pathDetails: Array<{ id: string; code: string; name: string; latitude: number; longitude: number }>;
+  routeGeometry?: [number, number][];
   totalDistanceKm: number;
   hopCount: number;
   visitedCount: number;
