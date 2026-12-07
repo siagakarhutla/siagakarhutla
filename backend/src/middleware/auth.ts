@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { prisma } from '../services/prisma.js';
 
 export type UserRole = 'admin' | 'responder' | 'reporter';
 
@@ -22,7 +23,7 @@ export function signToken(payload: AuthPayload): string {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] });
 }
 
-export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+export async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Token autentikasi tidak ditemukan.' });
@@ -30,12 +31,49 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
   }
 
   const token = header.slice(7);
+  let decoded: AuthPayload;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as AuthPayload;
-    req.user = decoded;
-    next();
+    decoded = jwt.verify(token, JWT_SECRET) as AuthPayload;
   } catch {
     res.status(401).json({ error: 'Sesi tidak valid atau telah kedaluwarsa.' });
+    return;
+  }
+
+  if (!decoded || typeof decoded.userId !== 'string' || !decoded.userId.trim()) {
+    res.status(401).json({ error: 'Sesi tidak valid atau akun telah diperbarui. Silakan login ulang.' });
+    return;
+  }
+
+  try {
+    // Verify that the JWT user still exists in the database (e.g., after DB reset/re-seed or account deletion)
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        assignedPostId: true,
+      },
+    });
+
+    if (!user) {
+      res.status(401).json({ error: 'Sesi tidak valid atau akun telah diperbarui. Silakan login ulang.' });
+      return;
+    }
+
+    // Synchronize the latest user fields from DB to avoid stale JWT claims
+    req.user = {
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role as UserRole,
+      assignedPostId: user.assignedPostId,
+    };
+    next();
+  } catch (error) {
+    console.error('Auth user verification error:', error);
+    res.status(500).json({ error: 'Terjadi kesalahan saat memverifikasi sesi pengguna.' });
   }
 }
 

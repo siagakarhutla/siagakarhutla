@@ -44,7 +44,7 @@ const DEMO_ACCOUNTS: Record<
 };
 
 export const LoginPage: React.FC = () => {
-  const { login, register } = useAuth();
+  const { login, register, sessionMessage, clearSessionMessage } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>('admin');
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
@@ -79,6 +79,7 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    clearSessionMessage();
     setSubmitting(true);
     try {
       if (isRegister) {
@@ -171,6 +172,20 @@ export const LoginPage: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {sessionMessage && (
+            <div className="mb-5 rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-900 font-medium flex items-start justify-between gap-2">
+              <span>{sessionMessage}</span>
+              <button
+                type="button"
+                onClick={clearSessionMessage}
+                className="text-amber-700 hover:text-amber-950 font-semibold shrink-0"
+                aria-label="Tutup pesan sesi"
+              >
+                ×
+              </button>
+            </div>
+          )}
 
           {!isRegister && (
             <div className="mb-5">
