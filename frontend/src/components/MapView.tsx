@@ -9,138 +9,140 @@ import {
   Zap,
   ShieldCheck,
   Flame,
-  Wind,
-  AlertTriangle,
   Cpu,
   Navigation,
+  Maximize2,
+  X,
+  AlertCircle,
+  CheckCircle2,
+  Info,
 } from 'lucide-react';
-import { FullSystemSnapshot, MonitorNode, NodeVisualStatus, RouteComparisonResponse } from '../types';
+import {
+  ActiveDispatch,
+  DispatchNotice,
+  FullSystemSnapshot,
+  MonitorNode,
+  NodeVisualStatus,
+} from '../types';
 import { apiRequest } from '../lib/api';
 
 type MapLayerMode = 'status' | 'temp' | 'smoke';
-type FleetStage = 'Siaga' | 'Menuju Lokasi' | 'Memadamkan' | 'Kembali ke Posko';
-
-interface FleetState {
-  responderId: string;
-  name: string;
-  stage: FleetStage;
-  progress: number;
-  routeCoords: [number, number][];
-  targetCode: string;
-}
 
 interface MapViewProps {
   snapshot: FullSystemSnapshot;
   focusedNodeId: string | null;
+  onFocusedNodeHandled: () => void;
   highlightedRoute: [number, number][] | null;
+  onClearHighlightedRoute: () => void;
+  activeDispatches: ActiveDispatch[];
+  autoSim: boolean;
+  onToggleAutoSim: () => void;
+  onManualTick: () => Promise<void>;
+  onDispatchTrc: (nodeId?: string) => Promise<void>;
+  busyMsg: string | null;
+  dispatchNotice: DispatchNotice | null;
+  onDismissNotice: () => void;
   onRefresh: () => Promise<void>;
   onOpenDeviceSim: (nodeId: string) => void;
   onUndo: () => Promise<void>;
 }
 
-const FlyToNode: React.FC<{ node: MonitorNode | undefined }> = ({ node }) => {
+const FlyToNode: React.FC<{
+  node: MonitorNode | undefined;
+  onHandled: () => void;
+}> = ({ node, onHandled }) => {
   const map = useMap();
+  const nodeId = node?.id ?? null;
+  const lat = node?.latitude;
+  const lng = node?.longitude;
+
   useEffect(() => {
-    if (node) {
-      map.flyTo([node.latitude, node.longitude], 14, { duration: 0.9 });
+    if (nodeId && lat !== undefined && lng !== undefined) {
+      map.flyTo([lat, lng], 14, { duration: 0.9 });
+      onHandled();
     }
-  }, [node, map]);
+  }, [nodeId, lat, lng, map, onHandled]);
+
   return null;
 };
+
+const FitAllBounds: React.FC<{
+  nodes: MonitorNode[];
+  resetSignal: number;
+}> = ({ nodes, resetSignal }) => {
+  const map = useMap();
+
+  useEffect(() => {
+    if (resetSignal === 0) return;
+    if (nodes.length === 0) {
+      map.setView([-7.758, 112.605], 12, { animate: true });
+      return;
+    }
+    const bounds: [number, number][] = nodes.map((n) => [n.latitude, n.longitude]);
+    map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13, animate: true });
+  }, [resetSignal, nodes, map]);
+
+  return null;
+};
+
+function getDispatchMarkerPosition(dispatch: ActiveDispatch): [number, number] | null {
+  if (dispatch.routeCoords.length === 0) return null;
+  if (dispatch.stage === 'Kembali ke Posko') {
+    const reversed = [...dispatch.routeCoords].reverse();
+    const idx = Math.min(reversed.length - 1, Math.floor((dispatch.progress / 100) * (reversed.length - 1)));
+    return reversed[idx];
+  }
+  const idx = Math.min(
+    dispatch.routeCoords.length - 1,
+    Math.floor((dispatch.travelProgress / 100) * (dispatch.routeCoords.length - 1)),
+  );
+  return dispatch.routeCoords[idx];
+}
 
 export const MapView: React.FC<MapViewProps> = ({
   snapshot,
   focusedNodeId,
+  onFocusedNodeHandled,
   highlightedRoute,
+  onClearHighlightedRoute,
+  activeDispatches,
+  autoSim,
+  onToggleAutoSim,
+  onManualTick,
+  onDispatchTrc,
+  busyMsg,
+  dispatchNotice,
+  onDismissNotice,
   onRefresh,
   onOpenDeviceSim,
   onUndo,
 }) => {
   const [layerMode, setLayerMode] = useState<MapLayerMode>('status');
   const [statusFilter, setStatusFilter] = useState<'all' | NodeVisualStatus>('all');
-  const [autoSim, setAutoSim] = useState(false);
-  const [busyMsg, setBusyMsg] = useState<string | null>(null);
-  const [activeRouteCoords, setActiveRouteCoords] = useState<[number, number][] | null>(null);
-  const [fleet, setFleet] = useState<FleetState | null>(null);
+  const [localBusyMsg, setLocalBusyMsg] = useState<string | null>(null);
+  const [resetViewSignal, setResetViewSignal] = useState(0);
 
   const focusedNode = useMemo(
-    () => snapshot.nodes.find((n) => n.id === focusedNodeId),
+    () => (focusedNodeId ? snapshot.nodes.find((n) => n.id === focusedNodeId) : undefined),
     [snapshot.nodes, focusedNodeId],
   );
 
-  // Sync externally highlighted route from GraphCanvas
-  useEffect(() => {
-    if (highlightedRoute && highlightedRoute.length >= 2) {
-      setActiveRouteCoords(highlightedRoute);
+  const activeDispatchByResponderId = useMemo(
+    () => new Map(activeDispatches.map((d) => [d.responderId, d])),
+    [activeDispatches],
+  );
+
+  const handledNodeIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of activeDispatches) {
+      set.add(d.targetNodeId);
+      if (d.extinguishingNodeId) set.add(d.extinguishingNodeId);
     }
-  }, [highlightedRoute]);
-
-  // Auto-simulation periodic tick (every 6 seconds when enabled)
-  useEffect(() => {
-    if (!autoSim) return;
-    const timer = setInterval(async () => {
-      try {
-        await apiRequest('/simulation/tick', { method: 'POST' });
-        await onRefresh();
-      } catch (err) {
-        console.error('Auto-sim tick failed:', err);
-      }
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [autoSim, onRefresh]);
-
-  // TRC Fleet Finite State Machine animation along Leaflet polyline
-  useEffect(() => {
-    if (!fleet || fleet.stage === 'Siaga') return;
-    const timer = setInterval(() => {
-      setFleet((prev) => {
-        if (!prev) return null;
-        if (prev.stage === 'Menuju Lokasi') {
-          const nextProg = Math.min(100, prev.progress + 12);
-          return nextProg >= 100
-            ? { ...prev, stage: 'Memadamkan', progress: 0 }
-            : { ...prev, progress: nextProg };
-        }
-        if (prev.stage === 'Memadamkan') {
-          const nextProg = Math.min(100, prev.progress + 20);
-          return nextProg >= 100
-            ? { ...prev, stage: 'Kembali ke Posko', progress: 0 }
-            : { ...prev, progress: nextProg };
-        }
-        if (prev.stage === 'Kembali ke Posko') {
-          const nextProg = Math.min(100, prev.progress + 16);
-          return nextProg >= 100
-            ? { ...prev, stage: 'Siaga', progress: 100 }
-            : { ...prev, progress: nextProg };
-        }
-        return prev;
-      });
-    }, 650);
-    return () => clearInterval(timer);
-  }, [fleet?.stage]);
-
-  const fleetPosition = useMemo<[number, number] | null>(() => {
-    if (!fleet || fleet.routeCoords.length === 0) return null;
-    if (fleet.stage === 'Memadamkan') return fleet.routeCoords[fleet.routeCoords.length - 1];
-    if (fleet.stage === 'Siaga') return fleet.routeCoords[0];
-
-    const coords = fleet.stage === 'Kembali ke Posko' ? [...fleet.routeCoords].reverse() : fleet.routeCoords;
-    const idx = Math.min(coords.length - 1, Math.floor((fleet.progress / 100) * (coords.length - 1)));
-    return coords[idx];
-  }, [fleet]);
-
-  const handleManualTick = async () => {
-    setBusyMsg('Menjalankan simulasi telemetri acak...');
-    try {
-      await apiRequest('/simulation/tick', { method: 'POST' });
-      await onRefresh();
-    } finally {
-      setBusyMsg(null);
-    }
-  };
+    return set;
+  }, [activeDispatches]);
 
   const handleQuickAction = async (nodeId: string, preset: 'kebakaran' | 'asap_tinggi' | 'siaga' | 'padam') => {
-    setBusyMsg(`Memperbarui sensor ${nodeId}...`);
+    setLocalBusyMsg(`Memperbarui sensor ${nodeId}...`);
     try {
       await apiRequest('/simulation/quick-action', {
         method: 'POST',
@@ -148,59 +150,19 @@ export const MapView: React.FC<MapViewProps> = ({
       });
       await onRefresh();
     } finally {
-      setBusyMsg(null);
-    }
-  };
-
-  const handleDispatchTRC = async (targetNodeId?: string) => {
-    const target =
-      targetNodeId ||
-      snapshot.nodes.find((n) => n.visualStatus === 'kebakaran' || n.visualStatus === 'asap_tinggi')?.id ||
-      'PNC-ARJ';
-
-    const responder = snapshot.responders[0];
-    const originPost = responder?.assignedPostId || 'TRT-00';
-
-    setBusyMsg(`Menghitung rute Dijkstra & mengerahkan TRC ke ${target}...`);
-    try {
-      const route = await apiRequest<RouteComparisonResponse>(
-        `/routes/optimize?start=${encodeURIComponent(originPost)}&end=${encodeURIComponent(target)}`,
-      );
-      if (route.dijkstra.found) {
-        const coords: [number, number][] =
-          route.dijkstra.routeGeometry && route.dijkstra.routeGeometry.length >= 2
-            ? route.dijkstra.routeGeometry
-            : route.dijkstra.pathDetails.map((p) => [p.latitude, p.longitude]);
-        setActiveRouteCoords(coords);
-        setFleet({
-          responderId: responder?.id ?? 'trc-1',
-          name: responder?.name ?? 'Regu TRC Alfa',
-          stage: 'Menuju Lokasi',
-          progress: 0,
-          routeCoords: coords,
-          targetCode: target,
-        });
-      }
-      const targetNode = snapshot.nodes.find((n) => n.id === target);
-      if (targetNode?.activeHotspotId && responder) {
-        await apiRequest(`/hotspots/${targetNode.activeHotspotId}/status`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: 'dipadamkan', assignedResponderId: responder.id }),
-        });
-        await onRefresh();
-      }
-    } finally {
-      setBusyMsg(null);
+      setLocalBusyMsg(null);
     }
   };
 
   const getMarkerStyle = (node: MonitorNode) => {
     if (layerMode === 'temp') {
-      const color = node.tempC >= 50 ? '#dc2626' : node.tempC >= 38 ? '#f97316' : node.tempC >= 32 ? '#eab308' : '#10b981';
+      const color =
+        node.tempC >= 50 ? '#dc2626' : node.tempC >= 38 ? '#f97316' : node.tempC >= 32 ? '#eab308' : '#10b981';
       return { color, radius: node.tempC >= 45 ? 11 : 8 };
     }
     if (layerMode === 'smoke') {
-      const color = node.smokePpm >= 300 ? '#7c3aed' : node.smokePpm >= 180 ? '#d97706' : node.smokePpm >= 100 ? '#f59e0b' : '#0ea5e9';
+      const color =
+        node.smokePpm >= 300 ? '#7c3aed' : node.smokePpm >= 180 ? '#d97706' : node.smokePpm >= 100 ? '#f59e0b' : '#0ea5e9';
       return { color, radius: node.smokePpm >= 200 ? 11 : 8 };
     }
     const mapColor: Record<NodeVisualStatus, string> = {
@@ -219,14 +181,40 @@ export const MapView: React.FC<MapViewProps> = ({
   const filteredNodes = snapshot.nodes.filter((n) => statusFilter === 'all' || n.visualStatus === statusFilter);
   const nodeById = useMemo(() => new Map(snapshot.nodes.map((n) => [n.id, n])), [snapshot.nodes]);
   const patrolNodeId = snapshot.linkedList.currentPatrol?.nodeId ?? null;
+  const activeBusyMessage = localBusyMsg ?? busyMsg;
 
   const filterCards: Array<{ key: 'all' | NodeVisualStatus; label: string; count: number; cls: string }> = [
     { key: 'all', label: 'Semua', count: snapshot.nodes.length, cls: 'border-slate-300 bg-white text-slate-800' },
-    { key: 'kebakaran', label: 'Kebakaran', count: snapshot.nodes.filter((n) => n.visualStatus === 'kebakaran').length, cls: 'border-red-300 bg-red-50 text-red-800' },
-    { key: 'asap_tinggi', label: 'Asap Tinggi', count: snapshot.nodes.filter((n) => n.visualStatus === 'asap_tinggi').length, cls: 'border-amber-300 bg-amber-50 text-amber-800' },
-    { key: 'siaga', label: 'Siaga', count: snapshot.nodes.filter((n) => n.visualStatus === 'siaga').length, cls: 'border-yellow-300 bg-yellow-50 text-yellow-800' },
-    { key: 'ditangani', label: 'Ditangani', count: snapshot.nodes.filter((n) => n.visualStatus === 'ditangani').length, cls: 'border-orange-300 bg-orange-50 text-orange-800' },
-    { key: 'aman', label: 'Aman', count: snapshot.nodes.filter((n) => n.visualStatus === 'aman').length, cls: 'border-emerald-300 bg-emerald-50 text-emerald-800' },
+    {
+      key: 'kebakaran',
+      label: 'Kebakaran',
+      count: snapshot.nodes.filter((n) => n.visualStatus === 'kebakaran').length,
+      cls: 'border-red-300 bg-red-50 text-red-800',
+    },
+    {
+      key: 'asap_tinggi',
+      label: 'Asap Tinggi',
+      count: snapshot.nodes.filter((n) => n.visualStatus === 'asap_tinggi').length,
+      cls: 'border-amber-300 bg-amber-50 text-amber-800',
+    },
+    {
+      key: 'siaga',
+      label: 'Siaga',
+      count: snapshot.nodes.filter((n) => n.visualStatus === 'siaga').length,
+      cls: 'border-yellow-300 bg-yellow-50 text-yellow-800',
+    },
+    {
+      key: 'ditangani',
+      label: 'Ditangani',
+      count: snapshot.nodes.filter((n) => n.visualStatus === 'ditangani').length,
+      cls: 'border-orange-300 bg-orange-50 text-orange-800',
+    },
+    {
+      key: 'aman',
+      label: 'Aman',
+      count: snapshot.nodes.filter((n) => n.visualStatus === 'aman').length,
+      cls: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+    },
   ];
 
   return (
@@ -256,7 +244,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setAutoSim((v) => !v)}
+            onClick={onToggleAutoSim}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
               autoSim
                 ? 'bg-emerald-600 text-white border-emerald-600'
@@ -268,14 +256,14 @@ export const MapView: React.FC<MapViewProps> = ({
           </button>
 
           <button
-            onClick={handleManualTick}
+            onClick={onManualTick}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold"
           >
             <Zap className="w-3.5 h-3.5" /> Coba Simulasi
           </button>
 
           <button
-            onClick={() => handleDispatchTRC()}
+            onClick={() => onDispatchTrc()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
           >
             <Truck className="w-3.5 h-3.5" /> Kirim TRC
@@ -319,13 +307,66 @@ export const MapView: React.FC<MapViewProps> = ({
         ))}
       </div>
 
-      {busyMsg && (
-        <div className="rounded-xl bg-slate-900 text-emerald-300 px-3.5 py-2 text-xs font-medium">{busyMsg}</div>
+      {activeBusyMessage && (
+        <div className="rounded-xl bg-slate-900 text-emerald-300 px-3.5 py-2 text-xs font-medium">
+          {activeBusyMessage}
+        </div>
       )}
 
-      {/* Map + TRC Fleet Sidebar */}
+      {dispatchNotice && (
+        <div
+          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
+            dispatchNotice.type === 'error'
+              ? 'bg-red-50 border-red-200 text-red-800'
+              : dispatchNotice.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {dispatchNotice.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+            ) : dispatchNotice.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            ) : (
+              <Info className="w-4 h-4 shrink-0 text-amber-600" />
+            )}
+            <span>{dispatchNotice.message}</span>
+          </div>
+          <button
+            onClick={onDismissNotice}
+            title="Tutup notifikasi"
+            className="p-1 rounded hover:bg-black/5 shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Map + Regu TRC Sidebar */}
       <div className="grid lg:grid-cols-12 gap-4">
         <div className="lg:col-span-9 rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm h-[540px] relative">
+          {/* Floating Map Controls (Reset View + Clear Highlighted Route) */}
+          <div className="absolute top-3 right-3 z-[400] flex flex-col items-end gap-2">
+            <button
+              onClick={() => setResetViewSignal((s) => s + 1)}
+              title="Kembalikan kamera agar menampilkan seluruh titik kawasan"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-800 border border-slate-300 shadow-md text-xs font-bold backdrop-blur-sm"
+            >
+              <Maximize2 className="w-3.5 h-3.5 text-emerald-700" /> Reset View
+            </button>
+
+            {highlightedRoute && highlightedRoute.length >= 2 && (
+              <button
+                onClick={onClearHighlightedRoute}
+                title="Hapus garis sorotan rute dari Inspektor Graf"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-md text-xs font-bold"
+              >
+                <X className="w-3.5 h-3.5" /> Hapus Sorotan Rute
+              </button>
+            )}
+          </div>
+
           <MapContainer
             center={[-7.758, 112.605]}
             zoom={12}
@@ -336,7 +377,8 @@ export const MapView: React.FC<MapViewProps> = ({
               attribution="&copy; OpenStreetMap contributors | UPT Tahura Raden Soerjo"
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            <FlyToNode node={focusedNode} />
+            <FlyToNode node={focusedNode} onHandled={onFocusedNodeHandled} />
+            <FitAllBounds nodes={snapshot.nodes} resetSignal={resetViewSignal} />
 
             {/* 31 Trail Edges (rendered along OSM trail polylines) */}
             {snapshot.edges.map((edge) => {
@@ -364,31 +406,52 @@ export const MapView: React.FC<MapViewProps> = ({
               );
             })}
 
-            {/* Highlighted Dijkstra / TRC Active Route */}
-            {activeRouteCoords && activeRouteCoords.length >= 2 && (
+            {/* Highlighted Route from Tab 4 Graph Inspector */}
+            {highlightedRoute && highlightedRoute.length >= 2 && (
               <Polyline
-                positions={activeRouteCoords}
-                pathOptions={{ color: '#2563eb', weight: 5, opacity: 0.9 }}
+                positions={highlightedRoute}
+                pathOptions={{ color: '#4f46e5', weight: 5, dashArray: '10 6', opacity: 0.9 }}
               />
             )}
 
-            {/* Animated TRC Unit Marker */}
-            {fleetPosition && fleet && (
-              <CircleMarker
-                center={fleetPosition}
-                radius={11}
-                pathOptions={{ color: '#ffffff', fillColor: '#2563eb', fillOpacity: 1, weight: 3 }}
-              >
-                <Tooltip permanent direction="top" offset={[0, -10]}>
-                  <span className="font-bold text-[11px]">{fleet.name} ({fleet.stage})</span>
-                </Tooltip>
-              </CircleMarker>
-            )}
+            {/* Active Multi-Unit TRC Dispatches (Polylines + Animated Markers) */}
+            {activeDispatches.map((dispatch) => {
+              const markerPos = getDispatchMarkerPosition(dispatch);
+              const activeStopCode = dispatch.extinguishingNodeCode ?? dispatch.targetCode;
+              return (
+                <React.Fragment key={dispatch.id}>
+                  {dispatch.routeCoords.length >= 2 && (
+                    <Polyline
+                      positions={dispatch.routeCoords}
+                      pathOptions={{ color: dispatch.color, weight: 5, opacity: 0.9 }}
+                    />
+                  )}
+                  {markerPos && (
+                    <CircleMarker
+                      center={markerPos}
+                      radius={11}
+                      pathOptions={{ color: '#ffffff', fillColor: dispatch.color, fillOpacity: 1, weight: 3 }}
+                    >
+                      <Tooltip permanent direction="top" offset={[0, -10]}>
+                        <span className="font-bold text-[11px]">
+                          {dispatch.responderName} ({dispatch.stage}
+                          {dispatch.stage === 'Memadamkan' ? ` • ${activeStopCode}` : ''})
+                        </span>
+                      </Tooltip>
+                    </CircleMarker>
+                  )}
+                </React.Fragment>
+              );
+            })}
 
             {/* 30 Monitor Nodes */}
             {filteredNodes.map((node) => {
               const style = getMarkerStyle(node);
               const isPatrolCursor = node.id === patrolNodeId;
+              const isSafeNode = node.visualStatus === 'aman';
+              const isNodeHandled = handledNodeIds.has(node.id);
+              const disableDispatchBtn = isSafeNode || isNodeHandled;
+
               return (
                 <CircleMarker
                   key={node.id}
@@ -449,10 +512,18 @@ export const MapView: React.FC<MapViewProps> = ({
                           Padamkan / Aman
                         </button>
                         <button
-                          onClick={() => handleDispatchTRC(node.id)}
-                          className="px-2 py-1.5 rounded bg-orange-600 text-white font-semibold text-[11px]"
+                          onClick={() => onDispatchTrc(node.id)}
+                          disabled={disableDispatchBtn}
+                          title={
+                            isSafeNode
+                              ? 'Titik berstatus aman tidak memerlukan pengerahan Regu TRC'
+                              : isNodeHandled
+                                ? 'Titik ini sedang ditangani oleh Regu TRC'
+                                : 'Kerahkan Regu TRC terdekat via Dijkstra'
+                          }
+                          className="px-2 py-1.5 rounded bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-[11px]"
                         >
-                          Kirim TRC
+                          {isNodeHandled ? 'Sedang Ditangani' : 'Kirim TRC'}
                         </button>
                       </div>
                       <button
@@ -469,39 +540,100 @@ export const MapView: React.FC<MapViewProps> = ({
           </MapContainer>
         </div>
 
-        {/* TRC Fleet Status & Patrol Cursor Panel */}
+        {/* Regu TRC Status & Patrol Cursor Panel */}
         <div className="lg:col-span-3 space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Truck className="w-4 h-4 text-orange-600" /> Panel Armada TRC
-            </h3>
-            {fleet ? (
-              <div className="rounded-xl bg-orange-50 border border-orange-200 p-3 space-y-2">
-                <div className="font-bold text-xs text-slate-900">{fleet.name}</div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-orange-800">{fleet.stage}</span>
-                  <span className="font-mono text-slate-600">Target: {fleet.targetCode}</span>
-                </div>
-                <div className="w-full h-2 bg-orange-200 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-orange-600 transition-all duration-500"
-                    style={{ width: `${fleet.progress}%` }}
-                  />
-                </div>
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <Truck className="w-4 h-4 text-orange-600" /> Panel Regu TRC
+              </h3>
+              {activeDispatches.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[10px] font-extrabold">
+                  {activeDispatches.length} Aktif
+                </span>
+              )}
+            </div>
+
+            {activeDispatches.length > 0 ? (
+              <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-0.5">
+                {activeDispatches.map((dispatch) => {
+                  const isEnRouteStop =
+                    dispatch.stage === 'Memadamkan' &&
+                    dispatch.extinguishingNodeCode &&
+                    dispatch.extinguishingNodeCode !== dispatch.targetCode;
+                  return (
+                    <div
+                      key={dispatch.id}
+                      className="rounded-xl bg-orange-50/70 border border-orange-200 p-3 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="font-bold text-xs text-slate-900 flex items-center gap-1.5 truncate">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: dispatch.color }}
+                          />
+                          <span className="truncate">{dispatch.responderName}</span>
+                        </div>
+                        <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                          {dispatch.totalDistanceKm} km
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-orange-800">{dispatch.stage}</span>
+                        <span className="font-mono text-slate-600">
+                          {isEnRouteStop
+                            ? `Jalur: ${dispatch.extinguishingNodeCode}`
+                            : `Target: ${dispatch.targetCode}`}
+                        </span>
+                      </div>
+
+                      <div className="w-full h-2 bg-orange-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full transition-all duration-500"
+                          style={{ width: `${dispatch.progress}%`, backgroundColor: dispatch.color }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
-                Tekan <strong>Kirim TRC</strong> untuk melihat animasi pergerakan armada sepanjang jalur Dijkstra.
+                Tekan <strong>Kirim TRC</strong> untuk mengerahkan Regu TRC terdekat via Dijkstra ke titik paling
+                mendesak.
               </div>
             )}
 
             <div className="space-y-2">
-              {snapshot.responders.map((r) => (
-                <div key={r.id} className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
-                  <div className="font-semibold text-slate-800">{r.name}</div>
-                  <div className="text-[11px] text-slate-500">Posko: {r.assignedPostId ?? 'TRT-00'} • Siaga</div>
-                </div>
-              ))}
+              {snapshot.responders.map((r) => {
+                const liveDispatch = activeDispatchByResponderId.get(r.id);
+                const statusLabel = liveDispatch ? liveDispatch.stage : 'Siaga';
+                return (
+                  <div key={r.id} className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-800 truncate">{r.name}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                          liveDispatch
+                            ? 'bg-orange-100 text-orange-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between">
+                      <span>Posko: {r.assignedPostId ?? 'TRT-00'}</span>
+                      {liveDispatch && (
+                        <span className="font-mono text-[10px] font-semibold" style={{ color: liveDispatch.color }}>
+                          → {liveDispatch.extinguishingNodeCode ?? liveDispatch.targetCode}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -527,10 +659,18 @@ export const MapView: React.FC<MapViewProps> = ({
             <div className="font-bold text-slate-800 flex items-center gap-1.5">
               <Flame className="w-3.5 h-3.5 text-red-600" /> Legenda Peta
             </div>
-            <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-red-600" /> Kebakaran / Suhu Kritis</div>
-            <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-amber-500" /> Asap Tinggi / Siaga</div>
-            <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-600" /> Posko / Titik Aman</div>
-            <div className="flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-red-600" /> Ruas Jalan Terblokir</div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-red-600" /> Kebakaran / Suhu Kritis
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-amber-500" /> Asap Tinggi / Siaga
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-emerald-600" /> Posko / Titik Aman
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-4 border-t-2 border-dashed border-red-600" /> Ruas Jalan Terblokir
+            </div>
           </div>
         </div>
       </div>

@@ -157,6 +157,115 @@ class DataStructureManager {
     };
   }
 
+  /**
+   * Select the nearest available TRC responder to a target node via RouteGraph.dijkstra.
+   * Excludes busy responders, compares shortest physical distance (tie-breaker: fewest hops),
+   * and returns stitched OSM route geometry along with per-post distance comparison.
+   */
+  public async findNearestResponderRoute(targetNodeId: string, busyResponderIds: string[] = []) {
+    const blockedEdgeCount = this.routeGraph.getEdges().filter((e) => e.isBlocked).length;
+    const targetVertex = this.routeGraph.getVertex(targetNodeId);
+
+    if (!targetVertex) {
+      return {
+        found: false,
+        reason: 'target_not_found' as const,
+        targetNodeId,
+        selectedResponder: null,
+        route: null,
+        candidates: [],
+        blockedEdgeCount,
+        message: `Titik target ${targetNodeId} tidak ditemukan pada graf kawasan.`,
+      };
+    }
+
+    const busySet = new Set(busyResponderIds.filter(Boolean));
+    const allResponders = await prisma.user.findMany({
+      where: { role: 'responder' },
+      orderBy: { id: 'asc' },
+      select: { id: true, name: true, email: true, assignedPostId: true },
+    });
+
+    const availableResponders = allResponders.filter((r) => !busySet.has(r.id));
+
+    if (availableResponders.length === 0) {
+      return {
+        found: false,
+        reason: 'all_busy' as const,
+        targetNodeId,
+        selectedResponder: null,
+        route: null,
+        candidates: [],
+        blockedEdgeCount,
+        message: 'Seluruh regu TRC sedang bertugas. Tunggu hingga ada regu yang kembali Siaga.',
+      };
+    }
+
+    const responderById = new Map(availableResponders.map((r) => [r.id, r]));
+    const nearest = this.routeGraph.findNearestOrigin(
+      availableResponders.map((r) => ({
+        id: r.id,
+        originNodeId: r.assignedPostId ?? 'TRT-00',
+      })),
+      targetNodeId,
+    );
+
+    const candidates = nearest.evaluations.map((entry) => {
+      const responder = responderById.get(entry.id)!;
+      return {
+        responderId: responder.id,
+        responderName: responder.name,
+        assignedPostId: entry.originNodeId,
+        found: entry.result.found,
+        totalDistanceKm: entry.result.totalDistanceKm,
+        hopCount: entry.result.hopCount,
+        visitedCount: entry.result.visitedCount,
+        stepCount: entry.result.stepCount,
+        executionTimeMs: entry.result.executionTimeMs,
+        message: entry.result.message,
+      };
+    });
+
+    if (!nearest.found || !nearest.selected) {
+      return {
+        found: false,
+        reason: 'all_blocked' as const,
+        targetNodeId,
+        selectedResponder: null,
+        route: null,
+        candidates,
+        blockedEdgeCount,
+        message: `Seluruh jalur dari posko regu siaga menuju ${targetVertex.code} (${targetVertex.name}) sedang terblokir.`,
+      };
+    }
+
+    const bestResponder = responderById.get(nearest.selected.id)!;
+    const bestRoute = nearest.selected.result;
+    const stitched = this.buildRouteGeometry(bestRoute.path);
+    const routeGeometry: [number, number][] =
+      stitched.length >= 2
+        ? stitched
+        : bestRoute.pathDetails.map((p) => [p.latitude, p.longitude] as [number, number]);
+
+    return {
+      found: true,
+      reason: null,
+      targetNodeId,
+      selectedResponder: {
+        id: bestResponder.id,
+        name: bestResponder.name,
+        email: bestResponder.email,
+        assignedPostId: nearest.selected.originNodeId,
+      },
+      route: {
+        ...bestRoute,
+        routeGeometry,
+      },
+      candidates,
+      blockedEdgeCount,
+    };
+  }
+
   /** Deterministically rebuild all in-memory data structures from SQLite. */
   public async hydrateDataStructures(): Promise<void> {
     this.undoStack.clear();

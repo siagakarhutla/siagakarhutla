@@ -60,6 +60,24 @@ export interface AlternativePathsResult {
   executionTimeMs: number;
 }
 
+export interface NearestOriginCandidate {
+  id: string;
+  originNodeId: string;
+}
+
+export interface NearestOriginEvaluation {
+  id: string;
+  originNodeId: string;
+  result: RouteAlgorithmResult;
+}
+
+export interface NearestOriginResult {
+  found: boolean;
+  targetNodeId: string;
+  selected: NearestOriginEvaluation | null;
+  evaluations: NearestOriginEvaluation[];
+}
+
 /** Lightweight internal linked-node FIFO queue for BFS to avoid Array.shift(). */
 class BfsQueueNode<T> {
   public value: T;
@@ -554,6 +572,39 @@ export class RouteGraph {
       samplePaths,
       stepCount,
       executionTimeMs: Number((performance.now() - start).toFixed(3)),
+    };
+  }
+
+  /**
+   * Evaluate Dijkstra's shortest path from multiple candidate origins to a single target node.
+   * Selects the reachable origin with the smallest totalDistanceKm (tie-breaker: smallest hopCount).
+   */
+  public findNearestOrigin(
+    candidates: NearestOriginCandidate[],
+    targetNodeId: string,
+  ): NearestOriginResult {
+    const evaluations: NearestOriginEvaluation[] = candidates.map((candidate) => ({
+      id: candidate.id,
+      originNodeId: candidate.originNodeId,
+      result: this.dijkstra(candidate.originNodeId, targetNodeId),
+    }));
+
+    evaluations.sort((a, b) => {
+      if (a.result.found !== b.result.found) return a.result.found ? -1 : 1;
+      if (!a.result.found && !b.result.found) return 0;
+      if (a.result.totalDistanceKm !== b.result.totalDistanceKm) {
+        return a.result.totalDistanceKm - b.result.totalDistanceKm;
+      }
+      return a.result.hopCount - b.result.hopCount;
+    });
+
+    const selected = evaluations.find((entry) => entry.result.found) ?? null;
+
+    return {
+      found: selected !== null,
+      targetNodeId,
+      selected,
+      evaluations,
     };
   }
 

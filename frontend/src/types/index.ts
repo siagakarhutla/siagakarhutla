@@ -202,6 +202,67 @@ export interface RouteComparisonResponse {
   blockedEdgeCount: number;
 }
 
+export interface NearestResponderCandidate {
+  responderId: string;
+  responderName: string;
+  assignedPostId: string;
+  found: boolean;
+  totalDistanceKm: number;
+  hopCount: number;
+  visitedCount: number;
+  stepCount: number;
+  executionTimeMs: number;
+  message?: string;
+}
+
+export interface NearestResponderResponse {
+  found: boolean;
+  reason: 'target_not_found' | 'all_busy' | 'all_blocked' | null;
+  targetNodeId: string;
+  selectedResponder: ResponderUser | null;
+  route: RouteAlgorithmResult | null;
+  candidates: NearestResponderCandidate[];
+  blockedEdgeCount: number;
+  message?: string;
+}
+
+export type DispatchStage = 'Menuju Lokasi' | 'Memadamkan' | 'Kembali ke Posko';
+
+export interface DispatchPathCheckpoint {
+  nodeId: string;
+  nodeCode: string;
+  progressPct: number;
+}
+
+export interface ActiveDispatch {
+  id: string;
+  responderId: string;
+  responderName: string;
+  originPostId: string;
+  color: string;
+  targetNodeId: string;
+  targetCode: string;
+  targetName: string;
+  targetHotspotId: string | null;
+  totalDistanceKm: number;
+  hopCount: number;
+  path: string[];
+  routeCoords: [number, number][];
+  stage: DispatchStage;
+  progress: number;
+  travelProgress: number;
+  extinguishingNodeId: string | null;
+  extinguishingNodeCode: string | null;
+  extinguishingHotspotId: string | null;
+  extinguishedNodeIds: string[];
+  pathCheckpoints: DispatchPathCheckpoint[];
+}
+
+export interface DispatchNotice {
+  type: 'info' | 'success' | 'error';
+  message: string;
+}
+
 export interface FullSystemSnapshot {
   summaryPills: {
     stackSize: number;

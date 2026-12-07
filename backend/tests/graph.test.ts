@@ -178,4 +178,62 @@ describe('Pre-baked OSM Trail Geometries Dataset (Issue 4)', () => {
     expect(viaSabana.path).toEqual(['LWG-02', 'LWG-03', 'LWG-04']);
     expect(viaSabana.totalDistanceKm).toBe(1.71);
   });
+
+  it('selects nearest responder post via Dijkstra and handles blockades & hop tie-breakers (Issue 5)', () => {
+    const graph = new RouteGraph();
+    for (const n of dataset.nodes) graph.addVertex(n);
+    for (const e of dataset.edges) graph.addEdge(e.fromNodeId, e.toNodeId, e.distanceKm, e.roadCondition);
+
+    const posts = [
+      { id: 'resp-trt', originNodeId: 'TRT-00' },
+      { id: 'resp-lwg', originNodeId: 'LWG-00' },
+      { id: 'resp-sbr', originNodeId: 'SBR-00' },
+    ];
+
+    // Target on Lawang trail should pick Lawang post
+    const forLawang = graph.findNearestOrigin(posts, 'LWG-03');
+    expect(forLawang.found).toBe(true);
+    expect(forLawang.selected?.id).toBe('resp-lwg');
+    expect(forLawang.selected?.originNodeId).toBe('LWG-00');
+
+    // Target on Sumberbrantas trail should pick Sumberbrantas post
+    const forSbr = graph.findNearestOrigin(posts, 'SBR-02');
+    expect(forSbr.found).toBe(true);
+    expect(forSbr.selected?.id).toBe('resp-sbr');
+    expect(forSbr.selected?.originNodeId).toBe('SBR-00');
+
+    // Block Lawang exit edge -> should automatically fall back to next nearest reachable post
+    graph.toggleEdgeBlock('LWG-00', 'LWG-01', true);
+    const reroutedLawang = graph.findNearestOrigin(posts, 'LWG-03');
+    expect(reroutedLawang.found).toBe(true);
+    expect(reroutedLawang.selected?.id).not.toBe('resp-lwg');
+
+    // Block all access to LWG-03 -> should return found: false cleanly
+    graph.toggleEdgeBlock('LWG-02', 'LWG-03', true);
+    graph.toggleEdgeBlock('LWG-03', 'LWG-04', true);
+    const unreachable = graph.findNearestOrigin(posts, 'LWG-03');
+    expect(unreachable.found).toBe(false);
+    expect(unreachable.selected).toBeNull();
+
+    // Tie-breaker test: equal totalDistanceKm prefers fewer hops
+    const tieGraph = new RouteGraph();
+    tieGraph.addVertex({ id: 'A', code: 'A', name: 'Post A', type: 'posko', regionId: 'R', latitude: 0, longitude: 0 });
+    tieGraph.addVertex({ id: 'B', code: 'B', name: 'Post B', type: 'posko', regionId: 'R', latitude: 0, longitude: 1 });
+    tieGraph.addVertex({ id: 'M', code: 'M', name: 'Mid', type: 'persimpangan', regionId: 'R', latitude: 0, longitude: 2 });
+    tieGraph.addVertex({ id: 'T', code: 'T', name: 'Target', type: 'titik_pantau', regionId: 'R', latitude: 0, longitude: 3 });
+    tieGraph.addEdge('A', 'M', 2.0);
+    tieGraph.addEdge('M', 'T', 2.0); // 4.0 km, 2 hops
+    tieGraph.addEdge('B', 'T', 4.0); // 4.0 km, 1 hop
+
+    const tieResult = tieGraph.findNearestOrigin(
+      [
+        { id: 'post-a', originNodeId: 'A' },
+        { id: 'post-b', originNodeId: 'B' },
+      ],
+      'T',
+    );
+    expect(tieResult.found).toBe(true);
+    expect(tieResult.selected?.id).toBe('post-b');
+    expect(tieResult.selected?.result.hopCount).toBe(1);
+  });
 });

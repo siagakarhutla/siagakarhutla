@@ -26,6 +26,35 @@ routesRouter.get('/optimize', requireAuth, (req: AuthenticatedRequest, res: Resp
   });
 });
 
+/** GET /api/routes/nearest-responder?targetNodeId=LWG-03&busyResponderIds=id1,id2 - Select nearest available TRC post via Dijkstra */
+routesRouter.get('/nearest-responder', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { targetNodeId, busyResponderIds } = req.query as {
+      targetNodeId?: string;
+      busyResponderIds?: string;
+    };
+
+    if (!targetNodeId) {
+      res.status(400).json({ error: 'Parameter targetNodeId wajib diisi.' });
+      return;
+    }
+
+    const busyIds = busyResponderIds
+      ? busyResponderIds
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean)
+      : [];
+
+    const result = await dsManager.findNearestResponderRoute(targetNodeId, busyIds);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : 'Gagal menghitung posko regu TRC terdekat.',
+    });
+  }
+});
+
 /** POST /api/routes/edges/toggle-block - Toggle road blockade (DB-first write-through) */
 routesRouter.post(
   '/edges/toggle-block',

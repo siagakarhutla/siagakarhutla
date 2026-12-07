@@ -73,6 +73,7 @@ Menggunakan kelas `RouteGraph` (*Adjacency List*) dan `MinPriorityQueue` (*Binar
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/routes/graph` | Login | — | Mengembalikan 30 simpul, 31 ruas (termasuk status `isBlocked` dan array polyline `geometry`), dan struktur `adjacencyList`. |
 | `GET` | `/api/routes/optimize` | Login | Query: `start`, `end` | Membandingkan hasil **Dijkstra** ($O((V+E)\log V)$), **BFS** ($O(V+E)$), **DFS** ($O(V+E)$), dan jumlah jalur alternatif rekursif lengkap dengan `routeGeometry` (polyline gabungan jalur OSM), `stepCount`, dan `executionTimeMs`. |
+| `GET` | `/api/routes/nearest-responder` | Login | Query: `targetNodeId`, `busyResponderIds?` (dipisah koma) | Menjalankan `RouteGraph.dijkstra` dari `assignedPostId` tiap regu `responder` yang sedang `Siaga` (`TRT-00`, `LWG-00`, `SBR-00`), memilih regu dengan `totalDistanceKm` terpendek (tie-breaker `hopCount` terkecil), serta mengembalikan `selectedResponder`, `route` (beserta `routeGeometry` & `pathDetails`), ringkasan perbandingan `candidates` tiap posko, atau `found: false` jika semua regu sibuk / jalur terblokir. |
 | `POST` | `/api/routes/edges/toggle-block` | Admin, Responder | `{ fromNodeId, toNodeId, isBlocked? }` | Menutup/membuka ruas jalan akibat api/pohon tumbang (DB-first lalu memperbarui graf). |
 | `POST` | `/api/routes/edges/unblock-all` | Admin, Responder | — | Membuka kembali seluruh ruas jalan yang sedang terblokir. |
 
