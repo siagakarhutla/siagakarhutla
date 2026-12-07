@@ -36,6 +36,7 @@ interface AdminCommandCenterProps {
 const POST_COLOR_MAP: Record<string, string> = {
   'TRT-00': '#2563eb', // Blue - Posko Tretes
   'LWG-00': '#7c3aed', // Violet - Posko Lawang
+  'TMB-00': '#db2777', // Pink - Posko Tambaksari
   'SBR-00': '#0891b2', // Cyan - Posko Sumberbrantas
 };
 

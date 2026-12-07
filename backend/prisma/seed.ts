@@ -136,7 +136,7 @@ async function main(): Promise<void> {
   }
   console.log(`Seeded ${GRAPH_EDGES.length} graph edges with OSM polyline geometry.`);
 
-  // 4. Seed demo users (3 primary roles + 2 additional TRC responders for dispatch variety)
+  // 4. Seed demo users (3 primary roles + 3 additional TRC responders covering all 4 posts)
   const adminHash = await bcrypt.hash('admin123', 10);
   const responderHash = await bcrypt.hash('responder123', 10);
   const reporterHash = await bcrypt.hash('reporter123', 10);
@@ -186,6 +186,18 @@ async function main(): Promise<void> {
       passwordHash: responderHash,
       role: 'responder',
       assignedPostId: 'SBR-00',
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { email: 'trc.tambaksari@siagakarhutla.id' },
+    update: {},
+    create: {
+      name: 'Regu TRC Delta (Pos Tambaksari)',
+      email: 'trc.tambaksari@siagakarhutla.id',
+      passwordHash: responderHash,
+      role: 'responder',
+      assignedPostId: 'TMB-00',
     },
   });
 
