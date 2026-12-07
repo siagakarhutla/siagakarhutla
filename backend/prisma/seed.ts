@@ -136,7 +136,7 @@ async function main(): Promise<void> {
   }
   console.log(`Seeded ${GRAPH_EDGES.length} graph edges with OSM polyline geometry.`);
 
-  // 4. Seed demo users (3 primary roles + 2 additional TRC responders for dispatch variety)
+  // 4. Seed demo users (3 primary roles + 3 additional TRC responders covering all 4 posts)
   const adminHash = await bcrypt.hash('admin123', 10);
   const responderHash = await bcrypt.hash('responder123', 10);
   const reporterHash = await bcrypt.hash('reporter123', 10);
@@ -189,6 +189,18 @@ async function main(): Promise<void> {
     },
   });
 
+  await prisma.user.upsert({
+    where: { email: 'trc.tambaksari@siagakarhutla.id' },
+    update: {},
+    create: {
+      name: 'Regu TRC Delta (Pos Tambaksari)',
+      email: 'trc.tambaksari@siagakarhutla.id',
+      passwordHash: responderHash,
+      role: 'responder',
+      assignedPostId: 'TMB-00',
+    },
+  });
+
   const reporterUser = await prisma.user.upsert({
     where: { email: 'reporter@siagakarhutla.id' },
     update: {},
@@ -229,14 +241,14 @@ async function main(): Promise<void> {
       data: {
         nodeId: 'PNC-ARJ',
         reporterId: reporterUser.id,
-        assignedResponderId: responderTretes.id,
+        assignedResponderId: null,
         severity: 'tinggi',
-        status: 'dipadamkan',
+        status: 'aktif',
         tempC: 52.1,
         smokePpm: 365,
         humidityPct: 26,
         soilMoisturePct: 24,
-        description: 'Asap tebal dan bara api di lereng Puncak Arjuno, Regu TRC Alfa sedang memadamkan.',
+        description: 'Asap tebal dan bara api terdeteksi di lereng Puncak Arjuno, menunggu pengerahan Regu TRC.',
         createdAt: hoursAgo(3),
       },
     });
@@ -365,9 +377,9 @@ async function main(): Promise<void> {
         {
           hotspotId: h2.id,
           actorId: adminUser.id,
-          actionType: 'DISPATCH_TRC',
-          prevStatus: 'aktif',
-          newStatus: 'dipadamkan',
+          actionType: 'VERIFY_REPORT',
+          prevStatus: 'menunggu',
+          newStatus: 'aktif',
           prevSeverity: 'tinggi',
           newSeverity: 'tinggi',
           prevTempC: 52.1,

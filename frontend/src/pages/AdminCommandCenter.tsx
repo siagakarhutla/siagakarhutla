@@ -36,6 +36,7 @@ interface AdminCommandCenterProps {
 const POST_COLOR_MAP: Record<string, string> = {
   'TRT-00': '#2563eb', // Blue - Posko Tretes
   'LWG-00': '#7c3aed', // Violet - Posko Lawang
+  'TMB-00': '#db2777', // Pink - Posko Tambaksari
   'SBR-00': '#0891b2', // Cyan - Posko Sumberbrantas
 };
 
@@ -56,6 +57,7 @@ function selectMostUrgentUnhandledNode(
 ): MonitorNode | null {
   const handledIds = new Set<string>(inFlightTargetIds);
   for (const d of activeDispatches) {
+    if (d.stage === 'Kembali ke Posko') continue;
     handledIds.add(d.targetNodeId);
     if (d.extinguishingNodeId) handledIds.add(d.extinguishingNodeId);
   }
@@ -200,7 +202,9 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
           return;
         }
         const alreadyHandled = activeDispatchesRef.current.find(
-          (d) => d.targetNodeId === targetNode!.id || d.extinguishingNodeId === targetNode!.id,
+          (d) =>
+            d.stage !== 'Kembali ke Posko' &&
+            (d.targetNodeId === targetNode!.id || d.extinguishingNodeId === targetNode!.id),
         );
         if (alreadyHandled || inFlightTargetsRef.current.has(targetNode.id)) {
           setDispatchNotice({
@@ -404,7 +408,7 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
           // Check if passing through an intermediate node with active fire/high smoke
           const otherHandledNodes = new Set<string>();
           for (const other of currentDispatches) {
-            if (other.id === dispatch.id) continue;
+            if (other.id === dispatch.id || other.stage === 'Kembali ke Posko') continue;
             otherHandledNodes.add(other.targetNodeId);
             if (other.extinguishingNodeId) otherHandledNodes.add(other.extinguishingNodeId);
           }

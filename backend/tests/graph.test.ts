@@ -187,6 +187,7 @@ describe('Pre-baked OSM Trail Geometries Dataset (Issue 4)', () => {
     const posts = [
       { id: 'resp-trt', originNodeId: 'TRT-00' },
       { id: 'resp-lwg', originNodeId: 'LWG-00' },
+      { id: 'resp-tmb', originNodeId: 'TMB-00' },
       { id: 'resp-sbr', originNodeId: 'SBR-00' },
     ];
 
@@ -195,6 +196,19 @@ describe('Pre-baked OSM Trail Geometries Dataset (Issue 4)', () => {
     expect(forLawang.found).toBe(true);
     expect(forLawang.selected?.id).toBe('resp-lwg');
     expect(forLawang.selected?.originNodeId).toBe('LWG-00');
+
+    // Target on Tambaksari trail should pick Tambaksari post (1.74 km)
+    const forTambaksari = graph.findNearestOrigin(posts, 'TMB-01');
+    expect(forTambaksari.found).toBe(true);
+    expect(forTambaksari.selected?.id).toBe('resp-tmb');
+    expect(forTambaksari.selected?.originNodeId).toBe('TMB-00');
+    expect(forTambaksari.selected?.result.totalDistanceKm).toBe(1.74);
+
+    // Ridge junction PNC-J2 is slightly closer from Tambaksari (8.40 km) than Lawang (8.52 km)
+    const forRidgeJ2 = graph.findNearestOrigin(posts, 'PNC-J2');
+    expect(forRidgeJ2.found).toBe(true);
+    expect(forRidgeJ2.selected?.id).toBe('resp-tmb');
+    expect(forRidgeJ2.selected?.result.totalDistanceKm).toBe(8.4);
 
     // Target on Sumberbrantas trail should pick Sumberbrantas post
     const forSbr = graph.findNearestOrigin(posts, 'SBR-02');

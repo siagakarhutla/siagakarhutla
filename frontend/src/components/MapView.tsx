@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
 import {
   Play,
@@ -71,16 +71,25 @@ const FitAllBounds: React.FC<{
   resetSignal: number;
 }> = ({ nodes, resetSignal }) => {
   const map = useMap();
+  const nodesRef = useRef<MonitorNode[]>(nodes);
+  const lastHandledSignalRef = useRef<number>(0);
 
   useEffect(() => {
-    if (resetSignal === 0) return;
-    if (nodes.length === 0) {
+    nodesRef.current = nodes;
+  }, [nodes]);
+
+  useEffect(() => {
+    if (resetSignal === 0 || resetSignal === lastHandledSignalRef.current) return;
+    lastHandledSignalRef.current = resetSignal;
+
+    const currentNodes = nodesRef.current;
+    if (currentNodes.length === 0) {
       map.setView([-7.758, 112.605], 12, { animate: true });
       return;
     }
-    const bounds: [number, number][] = nodes.map((n) => [n.latitude, n.longitude]);
+    const bounds: [number, number][] = currentNodes.map((n) => [n.latitude, n.longitude]);
     map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13, animate: true });
-  }, [resetSignal, nodes, map]);
+  }, [resetSignal, map]);
 
   return null;
 };
@@ -135,6 +144,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const handledNodeIds = useMemo(() => {
     const set = new Set<string>();
     for (const d of activeDispatches) {
+      if (d.stage === 'Kembali ke Posko') continue;
       set.add(d.targetNodeId);
       if (d.extinguishingNodeId) set.add(d.extinguishingNodeId);
     }
@@ -264,6 +274,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
           <button
             onClick={() => onDispatchTrc()}
+            title="Kerahkan Regu TRC terdekat via Dijkstra ke titik Kebakaran / Asap Tinggi paling mendesak"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
           >
             <Truck className="w-3.5 h-3.5" /> Kirim TRC
@@ -600,8 +611,9 @@ export const MapView: React.FC<MapViewProps> = ({
               </div>
             ) : (
               <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
-                Tekan <strong>Kirim TRC</strong> untuk mengerahkan Regu TRC terdekat via Dijkstra ke titik paling
-                mendesak.
+                Tekan <strong>Kirim TRC</strong> untuk mengerahkan Regu TRC terdekat via Dijkstra ke titik{' '}
+                <strong>Kebakaran</strong> atau <strong>Asap Tinggi</strong> paling mendesak (untuk titik{' '}
+                <strong>Siaga</strong>, gunakan tombol <strong>Kirim TRC</strong> pada popup titik).
               </div>
             )}
 
