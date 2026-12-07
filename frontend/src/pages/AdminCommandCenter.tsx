@@ -8,7 +8,7 @@ import {
   ArrowLeft,
   LogOut,
   RefreshCw,
-  Truck,
+  HardHat,
   Play,
   Pause,
   Undo2,
@@ -699,7 +699,7 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
                   className="w-2 h-2 rounded-full animate-pulse shrink-0"
                   style={{ backgroundColor: primaryDispatch.color }}
                 />
-                <Truck className="w-3.5 h-3.5 text-orange-300 shrink-0" />
+                <HardHat className="w-3.5 h-3.5 text-orange-300 shrink-0" />
                 <span className="truncate">
                   {primaryDispatch.responderName} →{' '}
                   {primaryDispatch.extinguishingNodeCode ?? primaryDispatch.targetCode} • {primaryDispatch.stage}

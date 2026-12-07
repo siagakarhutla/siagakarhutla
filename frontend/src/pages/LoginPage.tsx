@@ -28,7 +28,7 @@ const DEMO_ACCOUNTS: Record<
   responder: {
     label: 'Tim Reaksi Cepat (TRC)',
     badge: 'Lapangan & Rute',
-    desc: 'Tugas penanganan, rute Dijkstra/BFS/DFS & patroli',
+    desc: 'Tugas penanganan, rute Dijkstra/BFS/DFS & pemantauan',
     email: 'responder@siagakarhutla.id',
     password: 'responder123',
     accent: 'border-orange-500 bg-orange-50/80 text-orange-950',
@@ -114,7 +114,7 @@ export const LoginPage: React.FC = () => {
             </h1>
             <p className="mt-4 text-slate-300 text-sm lg:text-base leading-relaxed">
               Mengintegrasikan 6 struktur data murni (Stack Undo/Redo, Queue FIFO O(1), Doubly Circular
-              Linked List Patroli, N-ary RegionTree, Rekursif Backtracking, dan Graf Dijkstra Min-Heap)
+              Linked List Siklus Pemantauan, N-ary RegionTree, Rekursif Backtracking, dan Graf Dijkstra Min-Heap)
               pada jaringan {stats.monitorNodes} titik jalur pendakian Gunung Arjuno–Welirang.
             </p>
           </div>
@@ -129,7 +129,7 @@ export const LoginPage: React.FC = () => {
             </div>
             <div className="rounded-xl bg-white/5 border border-white/10 p-4">
               <div className="flex items-center gap-2 text-orange-300 text-xs font-medium">
-                <Flame className="w-4 h-4" /> Armada TRC Aktif
+                <Flame className="w-4 h-4" /> Regu TRC Aktif
               </div>
               <div className="mt-1.5 text-2xl font-bold">{stats.activeResponders} Regu</div>
               <div className="text-xs text-slate-400">{stats.activeHotspots} hotspot aktif/ditangani</div>

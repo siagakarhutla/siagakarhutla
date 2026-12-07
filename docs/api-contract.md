@@ -60,8 +60,8 @@ Mengelola daftar dinamis hotspot aktif pada `CircularHotspotLinkedList` (*Doubly
 | `GET` | `/api/hotspots/nodes` | Login | — | Seluruh 30 titik pantau WGS84 beserta status visual, suhu, asap, dan Kesehatan Kawasan (%). |
 | `PATCH` | `/api/hotspots/:id/status` | Admin, Responder | `{ status, assignedResponderId?, severity?, tempC?, smokePpm?, humidityPct?, soilMoisturePct? }` | Memperbarui status hotspot (`menunggu`/`aktif`/`dipadamkan`/`padam`) dan telemetri opsional secara DB-first lalu menyinkronkan Queue, Linked List, & Stack. |
 | `GET` | `/api/hotspots/patrol` | Login | — | Snapshot `CircularHotspotLinkedList` termasuk `currentPatrol`, `headId`, dan `tailId`. |
-| `POST` | `/api/hotspots/patrol/next` | Admin, Responder | — | Menggerakkan kursor patroli searah jarum jam (`currentPatrol.next`) dalam $O(1)$. |
-| `POST` | `/api/hotspots/patrol/prev` | Admin, Responder | — | Membalik arah kursor patroli (`currentPatrol.prev`) dalam $O(1)$. |
+| `POST` | `/api/hotspots/patrol/next` | Admin, Responder | — | Menggerakkan fokus Siklus Pemantauan Hotspot searah jarum jam (`currentPatrol.next`) dalam $O(1)$. |
+| `POST` | `/api/hotspots/patrol/prev` | Admin, Responder | — | Membalik arah fokus Siklus Pemantauan Hotspot (`currentPatrol.prev`) dalam $O(1)$. |
 
 ---
 

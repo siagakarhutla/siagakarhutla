@@ -477,11 +477,11 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Doubly Circular Linked List — Siklus Patroli Berulang
+                Doubly Circular Linked List — Siklus Pemantauan Hotspot
               </h3>
               <p className="text-xs text-slate-500">
-                Pointer melingkar <code>tail.next = head</code> &amp; <code>head.prev = tail</code> tersinkron dengan
-                penanda kursor patroli di Peta Live.
+                Pointer melingkar <code>tail.next = head</code> &amp; <code>head.prev = tail</code> untuk fokus cek
+                berkala Pusat Komando (tersinkron dengan cincin radar di Peta Live, terpisah dari 4 Regu TRC paralel).
               </p>
             </div>
             <div className="flex gap-2">
@@ -497,50 +497,72 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
                 disabled={snapshot.linkedList.size === 0}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
               >
-                Patroli Berikutnya (next) <ArrowRight className="w-3.5 h-3.5" />
+                Cek Berikutnya (next) <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {snapshot.linkedList.nodes.map((node, idx) => (
-              <React.Fragment key={node.id}>
-                <button
-                  onClick={() => onFocusMapNode(node.nodeId)}
-                  className={`text-left rounded-xl border-2 p-3 text-xs min-w-[180px] transition-all ${
-                    node.isCurrentPatrol
-                      ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-300'
-                      : 'border-slate-200 bg-slate-50 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono font-bold text-slate-900">{node.nodeCode}</span>
-                    <div className="flex gap-1">
-                      {node.isHead && <span className="px-1.5 rounded bg-slate-800 text-white text-[9px]">HEAD</span>}
-                      {node.isCurrentPatrol && (
-                        <span className="px-1.5 rounded bg-emerald-700 text-white text-[9px] font-bold">PATROLI</span>
-                      )}
+          {snapshot.linkedList.nodes.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center space-y-2">
+              <div className="text-xs font-bold text-slate-700">
+                Belum ada hotspot aktif dalam Siklus Pemantauan (0 node)
+              </div>
+              <p className="text-xs text-slate-500 max-w-xl mx-auto leading-relaxed">
+                <strong>CircularHotspotLinkedList</strong> hanya menyimpan titik berstatus <code>aktif</code> atau{' '}
+                <code>dipadamkan</code>. Saat seluruh titik aman, rantai melingkar otomatis kosong. Picu sensor pada{' '}
+                <strong>Tab 1 (Peta Live View)</strong> atau verifikasi laporan masuk di <strong>Queue</strong> untuk
+                menambahkan node baru.
+              </p>
+              {snapshot.queue.metrics.currentLength > 0 && (
+                <div className="pt-1">
+                  <button
+                    onClick={() => setActiveDS('queue')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
+                  >
+                    Buka Queue ({snapshot.queue.metrics.currentLength} laporan menunggu) <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              {snapshot.linkedList.nodes.map((node, idx) => (
+                <React.Fragment key={node.id}>
+                  <button
+                    onClick={() => onFocusMapNode(node.nodeId)}
+                    className={`text-left rounded-xl border-2 p-3 text-xs min-w-[180px] transition-all ${
+                      node.isCurrentPatrol
+                        ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-300'
+                        : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono font-bold text-slate-900">{node.nodeCode}</span>
+                      <div className="flex gap-1">
+                        {node.isHead && <span className="px-1.5 rounded bg-slate-800 text-white text-[9px]">HEAD</span>}
+                        {node.isCurrentPatrol && (
+                          <span className="px-1.5 rounded bg-emerald-700 text-white text-[9px] font-bold">FOKUS CEK</span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="font-semibold text-slate-800 mt-1">{node.nodeName}</div>
-                  <div className="text-[10px] text-slate-600 font-mono mt-0.5">
-                    {node.tempC}°C • {node.smokePpm} ppm • Tanah {node.soilMoisturePct}%
-                  </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">
-                    Dicek: {new Date(node.lastCheckedAt).toLocaleTimeString('id-ID')}
-                  </div>
-                </button>
-                {idx < snapshot.linkedList.nodes.length - 1 && (
-                  <span className="text-slate-400 font-mono text-xs">⇄</span>
-                )}
-              </React.Fragment>
-            ))}
-            {snapshot.linkedList.nodes.length > 0 && (
+                    <div className="font-semibold text-slate-800 mt-1">{node.nodeName}</div>
+                    <div className="text-[10px] text-slate-600 font-mono mt-0.5">
+                      {node.tempC}°C • {node.smokePpm} ppm • Tanah {node.soilMoisturePct}%
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      Dicek: {new Date(node.lastCheckedAt).toLocaleTimeString('id-ID')}
+                    </div>
+                  </button>
+                  {idx < snapshot.linkedList.nodes.length - 1 && (
+                    <span className="text-slate-400 font-mono text-xs">⇄</span>
+                  )}
+                </React.Fragment>
+              ))}
               <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-bold font-mono">
                 ↺ kembali ke HEAD ({snapshot.linkedList.nodes[0].nodeCode})
               </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -83,7 +83,7 @@ export const ResponderDashboard: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify({ status: 'padam' }),
       });
-      showToast('Titik api berhasil ditandai PADAM dan dihapus dari siklus patroli aktif.');
+      showToast('Titik api berhasil ditandai PADAM dan dihapus dari siklus pemantauan hotspot.');
       await loadData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal memperbarui status.');
@@ -110,10 +110,10 @@ export const ResponderDashboard: React.FC = () => {
       });
       if (res.current) {
         setPatrolCurrent(res.current);
-        showToast(`Kursor patroli berpindah ke ${res.current.nodeCode} (${res.current.nodeName}).`);
+        showToast(`Fokus cek berkala berpindah ke ${res.current.nodeCode} (${res.current.nodeName}).`);
       }
     } catch (err) {
-      showToast('Gagal menggerakkan kursor patroli.');
+      showToast('Gagal menggerakkan fokus cek berkala.');
     }
   };
 
@@ -162,7 +162,7 @@ export const ResponderDashboard: React.FC = () => {
           <div className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-amber-100 flex items-center gap-1">
-                <RefreshCw className="w-3.5 h-3.5" /> Siklus Patroli ({patrolCount} node)
+                <RefreshCw className="w-3.5 h-3.5" /> Siklus Pemantauan ({patrolCount} node)
               </span>
             </div>
             <div className="my-1.5 text-sm font-bold truncate">
