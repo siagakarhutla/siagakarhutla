@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
 import {
   Play,
@@ -71,16 +71,25 @@ const FitAllBounds: React.FC<{
   resetSignal: number;
 }> = ({ nodes, resetSignal }) => {
   const map = useMap();
+  const nodesRef = useRef<MonitorNode[]>(nodes);
+  const lastHandledSignalRef = useRef<number>(0);
 
   useEffect(() => {
-    if (resetSignal === 0) return;
-    if (nodes.length === 0) {
+    nodesRef.current = nodes;
+  }, [nodes]);
+
+  useEffect(() => {
+    if (resetSignal === 0 || resetSignal === lastHandledSignalRef.current) return;
+    lastHandledSignalRef.current = resetSignal;
+
+    const currentNodes = nodesRef.current;
+    if (currentNodes.length === 0) {
       map.setView([-7.758, 112.605], 12, { animate: true });
       return;
     }
-    const bounds: [number, number][] = nodes.map((n) => [n.latitude, n.longitude]);
+    const bounds: [number, number][] = currentNodes.map((n) => [n.latitude, n.longitude]);
     map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13, animate: true });
-  }, [resetSignal, nodes, map]);
+  }, [resetSignal, map]);
 
   return null;
 };
@@ -135,6 +144,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const handledNodeIds = useMemo(() => {
     const set = new Set<string>();
     for (const d of activeDispatches) {
+      if (d.stage === 'Kembali ke Posko') continue;
       set.add(d.targetNodeId);
       if (d.extinguishingNodeId) set.add(d.extinguishingNodeId);
     }
