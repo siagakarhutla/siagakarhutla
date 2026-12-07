@@ -1,18 +1,16 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { ReporterDashboard } from './pages/ReporterDashboard';
 import { ResponderDashboard } from './pages/ResponderDashboard';
-import { AdminOverview } from './pages/AdminOverview';
 import { AdminCommandCenter } from './pages/AdminCommandCenter';
 
 const RoleRouter: React.FC = () => {
   const { user, loading } = useAuth();
-  const [adminView, setAdminView] = useState<'overview' | 'command'>('command');
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-600">
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-sm text-slate-600">
         Memuat sesi SiagaKarhutla...
       </div>
     );
@@ -30,11 +28,7 @@ const RoleRouter: React.FC = () => {
     return <ResponderDashboard />;
   }
 
-  return adminView === 'overview' ? (
-    <AdminOverview onOpenCommandCenter={() => setAdminView('command')} />
-  ) : (
-    <AdminCommandCenter onBackToOverview={() => setAdminView('overview')} />
-  );
+  return <AdminCommandCenter />;
 };
 
 export const App: React.FC = () => {

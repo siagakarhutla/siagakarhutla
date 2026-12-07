@@ -36,6 +36,7 @@ export interface ActivitySnapshot {
 class StackNode<T> {
   public value: T;
   public next: StackNode<T> | null = null;
+  public prev: StackNode<T> | null = null;
 
   constructor(value: T) {
     this.value = value;
@@ -44,26 +45,51 @@ class StackNode<T> {
 
 export class LinkedStack<T> {
   private top: StackNode<T> | null = null;
+  private bottom: StackNode<T> | null = null;
   private _size = 0;
 
-  /** Push an element onto the top of the stack in O(1) time. */
+  /** Push an element onto the top of the stack in strict O(1) time. */
   public push(value: T): number {
     const newNode = new StackNode(value);
     newNode.next = this.top;
+    if (this.top) {
+      this.top.prev = newNode;
+    } else {
+      this.bottom = newNode;
+    }
     this.top = newNode;
     this._size += 1;
     return 1; // 1 pointer reassignment step
   }
 
-  /** Remove and return the top element of the stack in O(1) time. */
+  /** Remove and return the top element of the stack in strict O(1) time. */
   public pop(): { value: T | null; steps: number } {
     if (!this.top) {
       return { value: null, steps: 1 };
     }
     const popped = this.top.value;
     this.top = this.top.next;
+    if (this.top) {
+      this.top.prev = null;
+    } else {
+      this.bottom = null;
+    }
     this._size -= 1;
     return { value: popped, steps: 1 };
+  }
+
+  /** Evict the oldest element from the bottom of the stack in strict O(1) time. */
+  public dropBottom(): T | null {
+    if (!this.bottom) return null;
+    const evicted = this.bottom.value;
+    this.bottom = this.bottom.prev;
+    if (this.bottom) {
+      this.bottom.next = null;
+    } else {
+      this.top = null;
+    }
+    this._size -= 1;
+    return evicted;
   }
 
   /** Inspect the top element without removing it in O(1) time. */
@@ -82,6 +108,7 @@ export class LinkedStack<T> {
   /** Clear all nodes from the stack in O(1) time. */
   public clear(): void {
     this.top = null;
+    this.bottom = null;
     this._size = 0;
   }
 
@@ -119,14 +146,10 @@ export class ActivityUndoStack {
       stepCount += 1;
     }
 
-    // Trim oldest entries if capacity exceeded
-    if (this.undoStack.size() > this.maxCapacity) {
-      const items = this.undoStack.toArray().slice(0, this.maxCapacity);
-      this.undoStack.clear();
-      for (let i = items.length - 1; i >= 0; i -= 1) {
-        this.undoStack.push(items[i]);
-        stepCount += 1;
-      }
+    // Trim oldest entry in O(1) via bottom pointer if capacity exceeded
+    while (this.undoStack.size() > this.maxCapacity) {
+      this.undoStack.dropBottom();
+      stepCount += 1;
     }
 
     return {

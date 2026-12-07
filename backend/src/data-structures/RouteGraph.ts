@@ -335,9 +335,10 @@ export class RouteGraph {
     const path: string[] = [];
     let curr: string | null = endId;
     while (curr !== null) {
-      path.unshift(curr);
+      path.push(curr);
       curr = previous.get(curr) ?? null;
     }
+    path.reverse();
 
     return {
       algorithm: 'dijkstra',
@@ -425,9 +426,10 @@ export class RouteGraph {
     const path: string[] = [];
     let curr: string | null = endId;
     while (curr !== null) {
-      path.unshift(curr);
+      path.push(curr);
       curr = previous.get(curr) ?? null;
     }
+    path.reverse();
 
     return {
       algorithm: 'bfs',

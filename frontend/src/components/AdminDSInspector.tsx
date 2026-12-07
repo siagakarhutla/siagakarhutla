@@ -16,8 +16,9 @@ import {
 import { FullSystemSnapshot, HotspotSeverity, RegionTreeJsonNode } from '../types';
 import { apiRequest } from '../lib/api';
 import { GraphCanvas } from './GraphCanvas';
+import { DsBenchmarkPanel } from './DsBenchmarkPanel';
 
-type InspectorTab = 'stack' | 'queue' | 'linkedlist' | 'tree' | 'recursive' | 'graph';
+type InspectorTab = 'stack' | 'queue' | 'linkedlist' | 'tree' | 'recursive' | 'graph' | 'benchmark';
 
 interface AdminDSInspectorProps {
   snapshot: FullSystemSnapshot;
@@ -236,7 +237,7 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
   return (
     <div className="space-y-4">
       {/* Summary Pill Bar (Two-Way Live Sync) */}
-      <div className="bg-slate-900 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-pine-950 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 border border-pine-800">
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'stack' as InspectorTab, label: `Stack: ${pills.stackSize} aksi (Redo: ${pills.stackRedoSize})` },
@@ -245,14 +246,17 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
             { id: 'tree' as InspectorTab, label: `Tree: ${pills.treeLeaves} daun` },
             { id: 'recursive' as InspectorTab, label: `Rekursif: ${pills.treeLevels} level` },
             { id: 'graph' as InspectorTab, label: `Graph: ${pills.graphVertices}V · ${pills.graphEdges}E` },
+            { id: 'benchmark' as InspectorTab, label: 'Benchmark & Ekspor CSV/JSON' },
           ].map((pill) => (
             <button
               key={pill.id}
               onClick={() => setActiveDS(pill.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
                 activeDS === pill.id
-                  ? 'bg-emerald-500 text-slate-950'
-                  : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  ? pill.id === 'benchmark'
+                    ? 'bg-ember-500 text-white shadow-sm'
+                    : 'bg-pine-600 text-white shadow-sm'
+                  : 'bg-white/10 text-pine-100 hover:bg-white/20'
               }`}
             >
               {pill.label}
@@ -677,10 +681,13 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
 
       {/* 6. WEIGHTED GRAPH + MIN-HEAP */}
       {activeDS === 'graph' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5">
+        <div className="bg-white rounded-2xl border border-canvas-line p-5">
           <GraphCanvas snapshot={snapshot} onRefresh={onRefresh} onShowRouteOnMap={onShowRouteOnMap} />
         </div>
       )}
+
+      {/* 7. EMPIRICAL BENCHMARK & CSV/JSON EXPORT */}
+      {activeDS === 'benchmark' && <DsBenchmarkPanel />}
     </div>
   );
 };

@@ -5,7 +5,10 @@ import {
   Radio,
   Database,
   BookOpen,
-  ArrowLeft,
+  ClipboardCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Menu,
   LogOut,
   RefreshCw,
   HardHat,
@@ -17,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { MapView } from '../components/MapView';
+import { AdminVerificationPanel } from '../components/AdminVerificationPanel';
 import { DeviceSchematicSim } from '../components/DeviceSchematicSim';
 import { MonitorNodesTab } from '../components/MonitorNodesTab';
 import { AdminDSInspector } from '../components/AdminDSInspector';
@@ -35,10 +39,17 @@ import {
   TickVisualStatus,
 } from '../types';
 
-type CommandTab = 'map' | 'device' | 'nodes' | 'ds' | 'how';
+type CommandTab = 'map' | 'operations' | 'nodes' | 'device' | 'ds' | 'how';
 
-interface AdminCommandCenterProps {
-  onBackToOverview: () => void;
+interface NavGroup {
+  label: string;
+  items: Array<{
+    id: CommandTab;
+    label: string;
+    shortTitle: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }>;
 }
 
 const POST_COLOR_MAP: Record<string, string> = {
@@ -123,9 +134,29 @@ function buildPathCheckpoints(
   return checkpoints;
 }
 
-export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackToOverview }) => {
+export const AdminCommandCenter: React.FC = () => {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<CommandTab>('map');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sk_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('sk_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [snapshot, setSnapshot] = useState<FullSystemSnapshot | null>(null);
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
   const [simNodeId, setSimNodeId] = useState<string | null>(null);
@@ -654,13 +685,38 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
     return () => clearInterval(timer);
   }, [hasActiveDispatches, loadSnapshot]);
 
-  const tabs: Array<{ id: CommandTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'map', label: '1. Peta Live View', icon: MapIcon },
-    { id: 'device', label: '2. Perangkat & Simulasi', icon: Cpu },
-    { id: 'nodes', label: '3. Titik Pantau / Posko', icon: Radio },
-    { id: 'ds', label: '4. Struktur Data (Inspektor)', icon: Database },
-    { id: 'how', label: '5. Cara Kerja', icon: BookOpen },
+  const navGroups: NavGroup[] = [
+    {
+      label: 'Komando Lapangan',
+      items: [
+        { id: 'map', label: 'Peta Taktis Live', shortTitle: 'Peta Taktis Tahura Raden Soerjo', icon: MapIcon },
+        {
+          id: 'operations',
+          label: 'Verifikasi & KPI',
+          shortTitle: 'Pusat Verifikasi FIFO & Insiden',
+          icon: ClipboardCheck,
+          badge: snapshot?.queue.metrics.currentLength ?? 0,
+        },
+        { id: 'nodes', label: 'Direktori Posko & Titik', shortTitle: 'Direktori 30 Titik Pantau & Posko', icon: Radio },
+      ],
+    },
+    {
+      label: 'Telemetri & Sensor',
+      items: [
+        { id: 'device', label: 'Node Sensor & Diorama', shortTitle: 'Skematik ESP32 & Simulasi Lereng', icon: Cpu },
+      ],
+    },
+    {
+      label: 'Akademik (Khusus Admin)',
+      items: [
+        { id: 'ds', label: 'Lab Struktur Data', shortTitle: 'Laboratorium 6 Struktur Data & Benchmark', icon: Database },
+        { id: 'how', label: 'Arsitektur & Cara Kerja', shortTitle: 'Arsitektur Sistem & Pemetaan Big-O', icon: BookOpen },
+      ],
+    },
   ];
+
+  const activeNavMeta =
+    navGroups.flatMap((g) => g.items).find((item) => item.id === activeTab) ?? navGroups[0].items[0];
 
   const simToastStyles: Record<TickVisualStatus, { dot: string; badge: string }> = {
     kebakaran: { dot: 'bg-red-500', badge: 'bg-red-500/20 text-red-200 border-red-400/40' },
@@ -672,207 +728,334 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
   const stackSize = snapshot?.stack.size ?? 0;
   const primaryDispatch = activeDispatches[0] ?? null;
 
+  const handleSelectNav = (tabId: CommandTab) => {
+    setActiveTab(tabId);
+    setMobileMenuOpen(false);
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Dark Command Center Navbar */}
-      <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-4 min-w-0">
-            <Logo size={34} variant="dark" subtitle="Command Center 5 Tab • Admin" />
-            <button
-              onClick={onBackToOverview}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-slate-200 shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" /> Ringkasan
-            </button>
-          </div>
+    <div className="min-h-screen bg-canvas flex">
+      {/* Collapsible Deep Pine Left Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-pine-950 text-white border-r border-pine-800/80 transition-[width,transform] duration-200 ease-out ${
+          sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
+        } w-64 ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+        aria-label="Navigasi Posko Komando"
+      >
+        {/* Brand Header */}
+        <div className="h-16 px-4 flex items-center justify-between gap-2 border-b border-white/10 shrink-0">
+          {!sidebarCollapsed ? (
+            <Logo size={32} variant="dark" subtitle="Posko Tahura Raden Soerjo" />
+          ) : (
+            <div className="mx-auto">
+              <Logo size={32} variant="dark" showText={false} />
+            </div>
+          )}
+          <button
+            onClick={() => setMobileMenuOpen(false)}
+            className="lg:hidden p-1.5 rounded-lg text-pine-200 hover:text-white hover:bg-white/10"
+            aria-label="Tutup menu navigasi"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-          <div className="flex items-center gap-2.5">
-            {/* Clickable Mini Status Pill when any TRC unit is active */}
-            {primaryDispatch && (
-              <button
-                onClick={() => setActiveTab('map')}
-                title="Klik untuk kembali ke Tab Peta Live View"
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-500/20 hover:bg-orange-500/30 border border-orange-400/50 text-orange-100 text-xs font-semibold transition-colors max-w-[260px] sm:max-w-[360px]"
-              >
-                <span
-                  className="w-2 h-2 rounded-full animate-pulse shrink-0"
-                  style={{ backgroundColor: primaryDispatch.color }}
-                />
-                <HardHat className="w-3.5 h-3.5 text-orange-300 shrink-0" />
-                <span className="truncate">
-                  {primaryDispatch.responderName} →{' '}
-                  {primaryDispatch.extinguishingNodeCode ?? primaryDispatch.targetCode} • {primaryDispatch.stage}
-                </span>
-                {activeDispatches.length > 1 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-extrabold shrink-0">
-                    +{activeDispatches.length - 1}
-                  </span>
-                )}
-              </button>
-            )}
+        {/* Grouped Sidebar Menu */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              {!sidebarCollapsed && (
+                <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-pine-200/60">
+                  {group.label}
+                </p>
+              )}
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => handleSelectNav(item.id)}
+                      title={item.label}
+                      aria-current={active ? 'page' : undefined}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+                        sidebarCollapsed ? 'justify-center' : 'justify-between'
+                      } ${
+                        active
+                          ? 'bg-pine-600 text-white shadow-sm shadow-black/20'
+                          : 'text-pine-100/80 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon className="w-4 h-4 shrink-0" />
+                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                      </span>
+                      {!sidebarCollapsed && typeof item.badge === 'number' && item.badge > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-ember-500 text-white text-[10px] font-extrabold leading-none">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
 
+        {/* Sidebar Footer: Collapse Toggle & Mode Badge */}
+        <div className="p-3 border-t border-white/10 space-y-2 shrink-0">
+          {!sidebarCollapsed && (
+            <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-[11px]">
+              <div className="flex items-center gap-2 font-semibold text-emerald-300">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                SQLite WAL • 6 ADT Aktif
+              </div>
+              <div className="text-[10px] text-pine-200/70 mt-0.5 truncate">{user?.name} (Admin)</div>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={loadSnapshot}
-              title="Muat ulang data real-time"
-              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-300"
+              onClick={toggleSidebar}
+              title={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+              className="hidden lg:inline-flex flex-1 items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-pine-100 text-xs font-semibold transition-colors"
             >
-              <RefreshCw className="w-4 h-4" />
+              {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+              {!sidebarCollapsed && <span>Ciutkan</span>}
             </button>
-            <span className="hidden md:inline text-xs text-slate-300">{user?.name}</span>
             <button
               onClick={logout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
-            >
-              <LogOut className="w-3.5 h-3.5" /> Keluar
-            </button>
-          </div>
-        </div>
-
-        {/* 5-Tab Navigation Bar + Global Simulation & Undo Controls */}
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pb-2.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
-          <div className="flex items-center gap-1 overflow-x-auto">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 border-t border-slate-800/80 pt-2 xl:border-t-0 xl:pt-0">
-            <button
-              onClick={() => setAutoSim((v) => !v)}
-              title={
-                autoSim
-                  ? 'Klik untuk mematikan Simulasi Otomatis lintas tab'
-                  : 'Aktifkan Simulasi Otomatis lintas tab (pembaruan telemetri tiap 6 detik)'
-              }
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
-                autoSim
-                  ? 'bg-emerald-600/90 hover:bg-emerald-600 text-white border-emerald-400/60 shadow-sm shadow-emerald-950/40'
-                  : 'bg-white/10 hover:bg-white/15 text-slate-200 border-slate-700'
+              title="Keluar dari akun Admin"
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-ember-600/20 hover:bg-ember-600/35 text-ember-100 border border-ember-500/30 text-xs font-bold transition-colors ${
+                sidebarCollapsed ? 'w-full' : ''
               }`}
             >
-              {autoSim ? (
-                <span className="relative flex h-2.5 w-2.5 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-200 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-300" />
-                </span>
-              ) : (
-                <Play className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              )}
-              {autoSim && <Pause className="w-3.5 h-3.5 shrink-0" />}
-              <span>Simulasi Otomatis: {autoSim ? 'Hidup' : 'Mati'}</span>
-            </button>
-
-            <button
-              onClick={handleGlobalUndo}
-              disabled={stackSize === 0}
-              title="Batalkan aksi terakhir (Ctrl+Z)"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:hover:bg-white/10 border border-slate-700 text-white text-xs font-bold transition-colors whitespace-nowrap"
-            >
-              <Undo2 className="w-3.5 h-3.5" />
-              <span>Undo</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-extrabold leading-none">
-                {stackSize}
-              </span>
+              <LogOut className="w-4 h-4 shrink-0" />
+              {!sidebarCollapsed && <span>Keluar</span>}
             </button>
           </div>
         </div>
-      </header>
+      </aside>
 
-      <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 flex-1">
-        {!snapshot ? (
-          <div className="py-20 text-center text-sm text-slate-500">
-            Memuat data real-time Tahura Raden Soerjo &amp; 6 struktur data...
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-pine-950/60 backdrop-blur-xs lg:hidden"
+        />
+      )}
+
+      {/* Main Content Shell */}
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-[padding] duration-200 ${
+          sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
+        }`}
+      >
+        {/* Slim Operational Topbar (Global Simulation, Undo Ctrl+Z, Active TRC Pill) */}
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-canvas-line">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                onClick={() => setMobileMenuOpen(true)}
+                className="lg:hidden p-2 rounded-xl border border-canvas-line bg-white hover:bg-canvas text-pine-900"
+                aria-label="Buka menu navigasi"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-pine-600">
+                  Posko Komando • Arjuno–Welirang
+                </div>
+                <h1 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                  {activeNavMeta.shortTitle}
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap justify-end">
+              {/* Clickable Mini Status Pill when any TRC unit is active */}
+              {primaryDispatch && (
+                <button
+                  onClick={() => setActiveTab('map')}
+                  title="Klik untuk kembali ke Peta Taktis Live"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-ember-50 hover:bg-ember-100 border border-ember-200 text-ember-700 text-xs font-bold transition-colors max-w-[240px] sm:max-w-[320px]"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full animate-pulse shrink-0"
+                    style={{ backgroundColor: primaryDispatch.color }}
+                  />
+                  <HardHat className="w-3.5 h-3.5 text-ember-600 shrink-0" />
+                  <span className="truncate">
+                    {primaryDispatch.responderName} →{' '}
+                    {primaryDispatch.extinguishingNodeCode ?? primaryDispatch.targetCode} • {primaryDispatch.stage}
+                  </span>
+                  {activeDispatches.length > 1 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-ember-600 text-white text-[10px] font-extrabold shrink-0">
+                      +{activeDispatches.length - 1}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {/* Global Auto-Simulation Toggle */}
+              <button
+                onClick={() => setAutoSim((v) => !v)}
+                title={
+                  autoSim
+                    ? 'Klik untuk mematikan Simulasi Otomatis lintas halaman'
+                    : 'Aktifkan Simulasi Otomatis lintas halaman (pembaruan telemetri tiap 6 detik)'
+                }
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                  autoSim
+                    ? 'bg-pine-700 hover:bg-pine-800 text-white border-pine-600 shadow-sm'
+                    : 'bg-canvas hover:bg-pine-50 text-slate-700 border-canvas-line'
+                }`}
+              >
+                {autoSim ? (
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-200 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-300" />
+                  </span>
+                ) : (
+                  <Play className="w-3.5 h-3.5 text-pine-600 shrink-0" />
+                )}
+                {autoSim && <Pause className="w-3.5 h-3.5 shrink-0" />}
+                <span>Simulasi: {autoSim ? 'Hidup' : 'Mati'}</span>
+              </button>
+
+              {/* Global Stack Undo Button */}
+              <button
+                onClick={handleGlobalUndo}
+                disabled={stackSize === 0}
+                title="Batalkan aksi terakhir (Ctrl+Z)"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-canvas disabled:opacity-40 border border-canvas-line text-slate-800 text-xs font-bold transition-colors whitespace-nowrap"
+              >
+                <Undo2 className="w-3.5 h-3.5 text-pine-700" />
+                <span className="hidden sm:inline">Undo</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-pine-700 text-white text-[10px] font-extrabold leading-none font-mono">
+                  {stackSize}
+                </span>
+              </button>
+
+              <button
+                onClick={loadSnapshot}
+                title="Muat ulang data real-time"
+                className="p-2 rounded-xl border border-canvas-line bg-white hover:bg-pine-50 text-pine-700"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        ) : (
-          <>
-            {activeTab === 'map' && (
-              <MapView
-                snapshot={snapshot}
-                focusedNodeId={focusedNodeId}
-                onFocusedNodeHandled={() => setFocusedNodeId(null)}
-                highlightedRoute={highlightedRoute}
-                onClearHighlightedRoute={() => setHighlightedRoute(null)}
-                activeDispatches={activeDispatches}
-                onDispatchTrc={(nodeId) => handleDispatchTrc(nodeId)}
-                busyMsg={busyMsg}
-                dispatchNotice={dispatchNotice}
-                onDismissNotice={() => setDispatchNotice(null)}
-                onRefresh={async () => {
-                  await loadSnapshot();
-                }}
-                onOpenDeviceSim={(nodeId) => {
-                  setSimNodeId(nodeId);
-                  setActiveTab('device');
-                }}
-              />
-            )}
+        </header>
 
-            {activeTab === 'device' && (
-              <DeviceSchematicSim
-                nodes={snapshot.nodes}
-                initialNodeId={simNodeId}
-                onSelectNode={(nodeId) => setSimNodeId(nodeId)}
-                onJumpToMap={(nodeId) => {
-                  setFocusedNodeId(nodeId);
-                  setActiveTab('map');
-                }}
-                onRefresh={async () => {
-                  await loadSnapshot();
-                }}
-              />
-            )}
+        <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 flex-1">
+          {!snapshot ? (
+            <div className="py-20 text-center text-sm text-slate-500">
+              Memuat data real-time Tahura Raden Soerjo &amp; 6 struktur data...
+            </div>
+          ) : (
+            <>
+              {activeTab === 'map' && (
+                <MapView
+                  snapshot={snapshot}
+                  focusedNodeId={focusedNodeId}
+                  onFocusedNodeHandled={() => setFocusedNodeId(null)}
+                  highlightedRoute={highlightedRoute}
+                  onClearHighlightedRoute={() => setHighlightedRoute(null)}
+                  activeDispatches={activeDispatches}
+                  onDispatchTrc={(nodeId) => handleDispatchTrc(nodeId)}
+                  busyMsg={busyMsg}
+                  dispatchNotice={dispatchNotice}
+                  onDismissNotice={() => setDispatchNotice(null)}
+                  onRefresh={async () => {
+                    await loadSnapshot();
+                  }}
+                  onOpenDeviceSim={(nodeId) => {
+                    setSimNodeId(nodeId);
+                    setActiveTab('device');
+                  }}
+                />
+              )}
 
-            {activeTab === 'nodes' && (
-              <MonitorNodesTab
-                nodes={snapshot.nodes}
-                onJumpToMap={(nodeId) => {
-                  setFocusedNodeId(nodeId);
-                  setActiveTab('map');
-                }}
-                onJumpToSim={(nodeId) => {
-                  setSimNodeId(nodeId);
-                  setActiveTab('device');
-                }}
-              />
-            )}
+              {activeTab === 'operations' && (
+                <AdminVerificationPanel
+                  snapshot={snapshot}
+                  onRefresh={async () => {
+                    await loadSnapshot();
+                  }}
+                  onJumpToMap={(nodeId) => {
+                    setFocusedNodeId(nodeId);
+                    setActiveTab('map');
+                  }}
+                />
+              )}
 
-            {activeTab === 'ds' && (
-              <AdminDSInspector
-                snapshot={snapshot}
-                onRefresh={async () => {
-                  await loadSnapshot();
-                }}
-                onFocusMapNode={(nodeId) => {
-                  setFocusedNodeId(nodeId);
-                  setActiveTab('map');
-                }}
-                onShowRouteOnMap={(coords) => {
-                  setHighlightedRoute(coords);
-                  setActiveTab('map');
-                }}
-              />
-            )}
+              {activeTab === 'device' && (
+                <DeviceSchematicSim
+                  nodes={snapshot.nodes}
+                  initialNodeId={simNodeId}
+                  onSelectNode={(nodeId) => setSimNodeId(nodeId)}
+                  onJumpToMap={(nodeId) => {
+                    setFocusedNodeId(nodeId);
+                    setActiveTab('map');
+                  }}
+                  onRefresh={async () => {
+                    await loadSnapshot();
+                  }}
+                />
+              )}
 
-            {activeTab === 'how' && <HowItWorksTab />}
-          </>
-        )}
-      </main>
+              {activeTab === 'nodes' && (
+                <MonitorNodesTab
+                  nodes={snapshot.nodes}
+                  onJumpToMap={(nodeId) => {
+                    setFocusedNodeId(nodeId);
+                    setActiveTab('map');
+                  }}
+                  onJumpToSim={(nodeId) => {
+                    setSimNodeId(nodeId);
+                    setActiveTab('device');
+                  }}
+                />
+              )}
+
+              {activeTab === 'ds' && (
+                <AdminDSInspector
+                  snapshot={snapshot}
+                  onRefresh={async () => {
+                    await loadSnapshot();
+                  }}
+                  onFocusMapNode={(nodeId) => {
+                    setFocusedNodeId(nodeId);
+                    setActiveTab('map');
+                  }}
+                  onShowRouteOnMap={(coords) => {
+                    setHighlightedRoute(coords);
+                    setActiveTab('map');
+                  }}
+                />
+              )}
+
+              {activeTab === 'how' && <HowItWorksTab />}
+            </>
+          )}
+        </main>
+
+        {/* Academic Ethics & OpenStreetMap Attribution Footer */}
+        <footer className="border-t border-canvas-line bg-white/70 px-4 sm:px-6 py-3 text-[11px] text-slate-500">
+          <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <span>
+              <strong>SiagaKarhutla</strong> • Prototipe Akademik Struktur Data (SDG 13 &amp; 15) • Mode Simulasi
+              Telemetri
+            </span>
+            <span>
+              Data Geospasial: Peta Jalur UPT Tahura Raden Soerjo &amp; © OpenStreetMap contributors (ODbL)
+            </span>
+          </div>
+        </footer>
+      </div>
 
       {/* Global Floating Toast for Auto-Simulation Telemetry Ticks */}
       {simToast && (
@@ -882,13 +1065,13 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
           aria-live="polite"
           className="fixed bottom-4 inset-x-4 sm:left-auto sm:right-4 sm:max-w-md z-50"
         >
-          <div className="rounded-2xl bg-slate-950/95 text-white border border-slate-700/80 shadow-2xl px-4 py-3 flex items-start gap-3 backdrop-blur-md">
+          <div className="rounded-2xl bg-pine-950/95 text-white border border-pine-700/80 shadow-2xl px-4 py-3 flex items-start gap-3 backdrop-blur-md">
             <div className="mt-0.5 flex items-center justify-center w-7 h-7 rounded-xl bg-white/10 shrink-0">
               <Activity className="w-4 h-4 text-emerald-300" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-pine-200/70">
                   Simulasi Telemetri
                 </span>
                 <span
@@ -907,7 +1090,7 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
             <button
               onClick={dismissSimToast}
               title="Tutup notifikasi simulasi"
-              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 shrink-0"
+              className="p-1 rounded-lg text-pine-200/70 hover:text-white hover:bg-white/10 shrink-0"
             >
               <X className="w-4 h-4" />
             </button>

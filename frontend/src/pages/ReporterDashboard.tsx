@@ -11,6 +11,9 @@ import {
   LogOut,
   AlertTriangle,
   ShieldCheck,
+  Edit3,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
@@ -47,6 +50,48 @@ export const ReporterDashboard: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [editingReport, setEditingReport] = useState<{
+    id: string;
+    nodeLabel: string;
+    severity: HotspotSeverity;
+    description: string;
+  } | null>(null);
+
+  const handleSaveEditReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingReport) return;
+    setSubmitting(true);
+    try {
+      await apiRequest(`/reports/${editingReport.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          severity: editingReport.severity,
+          description: editingReport.description,
+        }),
+      });
+      setBannerMessage('Laporan menunggu berhasil diperbarui tanpa mengubah posisi antrean FIFO.');
+      setEditingReport(null);
+      await loadData();
+    } catch (err) {
+      setBannerMessage(err instanceof Error ? err.message : 'Gagal menyunting laporan.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancelMyReport = async (id: string) => {
+    if (!window.confirm('Batalkan dan hapus laporan yang masih menunggu verifikasi ini?')) return;
+    setSubmitting(true);
+    try {
+      await apiRequest(`/reports/${id}/cancel`, { method: 'DELETE' });
+      setBannerMessage('Laporan menunggu berhasil dibatalkan dari antrean verifikasi.');
+      await loadData();
+    } catch (err) {
+      setBannerMessage(err instanceof Error ? err.message : 'Gagal membatalkan laporan.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -140,9 +185,9 @@ export const ReporterDashboard: React.FC = () => {
   const latestActiveReport = myReports.find((r) => r.status !== 'padam');
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas flex flex-col">
       {/* Top Navbar */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
+      <header className="bg-white border-b border-canvas-line sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Logo size={34} subtitle="Portal Warga & Pelapor" />
           <div className="flex items-center gap-3">
@@ -408,21 +453,22 @@ export const ReporterDashboard: React.FC = () => {
         </div>
 
         {/* Personal Reports Table */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-5">
+        <section className="bg-white rounded-2xl border border-canvas-line p-5 shadow-sm">
           <h2 className="text-base font-bold text-slate-900 mb-3">Riwayat Laporan Pribadi</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
+                <tr className="border-b border-canvas-line text-slate-500">
                   <th className="py-2 pr-3">Titik Pantau</th>
                   <th className="py-2 pr-3">Keparahan</th>
                   <th className="py-2 pr-3">Status</th>
                   <th className="py-2 pr-3">Regu TRC</th>
                   <th className="py-2 pr-3">Deskripsi</th>
-                  <th className="py-2">Waktu</th>
+                  <th className="py-2 pr-3">Waktu</th>
+                  <th className="py-2 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-canvas-line">
                 {myReports.map((rep) => {
                   const st = STATUS_LABEL[rep.status] ?? STATUS_LABEL.menunggu;
                   return (
@@ -438,7 +484,7 @@ export const ReporterDashboard: React.FC = () => {
                       </td>
                       <td className="py-2.5 pr-3 text-slate-600">{rep.assignedResponder?.name ?? 'Belum ditugaskan'}</td>
                       <td className="py-2.5 pr-3 text-slate-600 max-w-xs truncate">{rep.description}</td>
-                      <td className="py-2.5 text-slate-500">
+                      <td className="py-2.5 pr-3 text-slate-500 font-mono tabular-nums">
                         {new Date(rep.createdAt).toLocaleString('id-ID', {
                           day: '2-digit',
                           month: 'short',
@@ -446,12 +492,41 @@ export const ReporterDashboard: React.FC = () => {
                           minute: '2-digit',
                         })}
                       </td>
+                      <td className="py-2.5 text-right">
+                        {rep.status === 'menunggu' ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() =>
+                                setEditingReport({
+                                  id: rep.id,
+                                  nodeLabel: `${rep.node.code} — ${rep.node.name}`,
+                                  severity: rep.severity,
+                                  description: rep.description,
+                                })
+                              }
+                              title="Sunting laporan menunggu"
+                              className="p-1.5 rounded-lg border border-canvas-line hover:bg-amber-50 text-amber-700"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleCancelMyReport(rep.id)}
+                              title="Batalkan laporan"
+                              className="p-1.5 rounded-lg border border-canvas-line hover:bg-red-50 text-red-700"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
                 {myReports.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-slate-400">
+                    <td colSpan={7} className="py-6 text-center text-slate-400">
                       Belum ada laporan yang dikirim.
                     </td>
                   </tr>
@@ -461,6 +536,74 @@ export const ReporterDashboard: React.FC = () => {
           </div>
         </section>
       </main>
+
+      <footer className="border-t border-canvas-line bg-white/80 px-4 sm:px-6 py-3 text-[11px] text-slate-500 mt-auto">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <span>SiagaKarhutla • Portal Warga / Pendaki • Mode Simulasi Akademik</span>
+          <span>Data Geospasial: UPT Tahura Raden Soerjo &amp; © OpenStreetMap contributors</span>
+        </div>
+      </footer>
+
+      {editingReport && (
+        <div className="fixed inset-0 z-50 bg-pine-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-canvas-line max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-pine-600">Sunting Laporan</span>
+                <h3 className="text-sm font-extrabold text-slate-900">{editingReport.nodeLabel}</h3>
+              </div>
+              <button
+                onClick={() => setEditingReport(null)}
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditReport} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Tingkat Keparahan</label>
+                <select
+                  value={editingReport.severity}
+                  onChange={(e) =>
+                    setEditingReport({ ...editingReport, severity: e.target.value as HotspotSeverity })
+                  }
+                  className="w-full rounded-xl border border-canvas-line px-3 py-2"
+                >
+                  <option value="rendah">Rendah (Asap tipis / Siaga)</option>
+                  <option value="sedang">Sedang (Asap tebal / Bara)</option>
+                  <option value="tinggi">Tinggi (Api terbuka / Kritis)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Deskripsi Lapangan</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={editingReport.description}
+                  onChange={(e) => setEditingReport({ ...editingReport, description: e.target.value })}
+                  className="w-full rounded-xl border border-canvas-line px-3 py-2"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEditingReport(null)}
+                  className="px-3.5 py-2 rounded-xl border border-canvas-line text-slate-600 font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-xl bg-pine-700 hover:bg-pine-800 text-white font-bold"
+                >
+                  Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

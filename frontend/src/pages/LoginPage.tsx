@@ -95,11 +95,11 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-12 bg-slate-50">
+    <div className="min-h-screen grid lg:grid-cols-12 bg-canvas">
       {/* Left Panel: Live System Overview */}
-      <div className="lg:col-span-6 bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-900 text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute -left-24 -bottom-24 w-96 h-96 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+      <div className="lg:col-span-6 bg-gradient-to-br from-pine-950 via-pine-900 to-pine-950 text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-pine-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-24 -bottom-24 w-96 h-96 rounded-full bg-ember-500/15 blur-3xl pointer-events-none" />
 
         <div className="relative z-10">
           <Logo size={44} variant="dark" subtitle="Kawasan Tahura Raden Soerjo • Arjuno–Welirang" />
