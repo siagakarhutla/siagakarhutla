@@ -1,12 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
 import {
-  Play,
-  Pause,
-  Undo2,
   Truck,
   Layers,
-  Zap,
   ShieldCheck,
   Flame,
   Cpu,
@@ -35,16 +31,12 @@ interface MapViewProps {
   highlightedRoute: [number, number][] | null;
   onClearHighlightedRoute: () => void;
   activeDispatches: ActiveDispatch[];
-  autoSim: boolean;
-  onToggleAutoSim: () => void;
-  onManualTick: () => Promise<void>;
   onDispatchTrc: (nodeId?: string) => Promise<void>;
   busyMsg: string | null;
   dispatchNotice: DispatchNotice | null;
   onDismissNotice: () => void;
   onRefresh: () => Promise<void>;
   onOpenDeviceSim: (nodeId: string) => void;
-  onUndo: () => Promise<void>;
 }
 
 const FlyToNode: React.FC<{
@@ -115,16 +107,12 @@ export const MapView: React.FC<MapViewProps> = ({
   highlightedRoute,
   onClearHighlightedRoute,
   activeDispatches,
-  autoSim,
-  onToggleAutoSim,
-  onManualTick,
   onDispatchTrc,
   busyMsg,
   dispatchNotice,
   onDismissNotice,
   onRefresh,
   onOpenDeviceSim,
-  onUndo,
 }) => {
   const [layerMode, setLayerMode] = useState<MapLayerMode>('status');
   const [statusFilter, setStatusFilter] = useState<'all' | NodeVisualStatus>('all');
@@ -254,43 +242,11 @@ export const MapView: React.FC<MapViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={onToggleAutoSim}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-              autoSim
-                ? 'bg-emerald-600 text-white border-emerald-600'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            {autoSim ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            Simulasi Otomatis: {autoSim ? 'Hidup' : 'Mati'}
-          </button>
-
-          <button
-            onClick={onManualTick}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold"
-          >
-            <Zap className="w-3.5 h-3.5" /> Coba Simulasi
-          </button>
-
-          <button
             onClick={() => onDispatchTrc()}
             title="Kerahkan Regu TRC terdekat via Dijkstra ke titik Kebakaran / Asap Tinggi paling mendesak"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
           >
             <Truck className="w-3.5 h-3.5" /> Kirim TRC
-          </button>
-
-          <button
-            onClick={onUndo}
-            disabled={snapshot.stack.size === 0}
-            title="Batalkan aksi terakhir (Ctrl+Z)"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-bold"
-          >
-            <Undo2 className="w-3.5 h-3.5" />
-            Undo
-            <span className="px-1.5 py-0.2 rounded-full bg-emerald-500 text-[10px] font-extrabold">
-              {snapshot.stack.size}
-            </span>
           </button>
         </div>
       </div>

@@ -85,7 +85,7 @@ Menggunakan kelas `RouteGraph` (*Adjacency List*) dan `MinPriorityQueue` (*Binar
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/simulation/telemetry` | Admin, Responder | `{ nodeId, tempC, smokePpm, humidityPct, soilMoisturePct, description? }` | Mengirim paket telemetri simulasi ESP32 + LoRa SX1278 + DHT22 + MQ-2/MQ-7 + Capacitive Soil Moisture v1.2 dan memperbarui status titik pantau. |
 | `POST` | `/api/simulation/quick-action` | Admin | `{ nodeId, preset }` | Preset 1-klik dari popup peta (`kebakaran`, `asap_tinggi`, `siaga`, `padam`). |
-| `POST` | `/api/simulation/tick` | Admin | — | Menjalankan 1 siklus pembaruan telemetri otomatis acak pada titik pantau. |
+| `POST` | `/api/simulation/tick` | Admin | — | Menjalankan 1 siklus pembaruan telemetri otomatis dengan transisi status terjamin (*anti-no-op*, memicu anomali pada titik aman atau memulihkan titik aktif sambil melewati titik `posko` dan `dipadamkan`), mengembalikan `targetNode`, metrik sensor, `visualStatus`, `statusLabel`, dan `transition`. |
 
 ---
 
