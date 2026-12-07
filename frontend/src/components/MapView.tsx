@@ -274,6 +274,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
           <button
             onClick={() => onDispatchTrc()}
+            title="Kerahkan Regu TRC terdekat via Dijkstra ke titik Kebakaran / Asap Tinggi paling mendesak"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
           >
             <Truck className="w-3.5 h-3.5" /> Kirim TRC
@@ -610,8 +611,9 @@ export const MapView: React.FC<MapViewProps> = ({
               </div>
             ) : (
               <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
-                Tekan <strong>Kirim TRC</strong> untuk mengerahkan Regu TRC terdekat via Dijkstra ke titik paling
-                mendesak.
+                Tekan <strong>Kirim TRC</strong> untuk mengerahkan Regu TRC terdekat via Dijkstra ke titik{' '}
+                <strong>Kebakaran</strong> atau <strong>Asap Tinggi</strong> paling mendesak (untuk titik{' '}
+                <strong>Siaga</strong>, gunakan tombol <strong>Kirim TRC</strong> pada popup titik).
               </div>
             )}
 
