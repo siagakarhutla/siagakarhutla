@@ -90,7 +90,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
   };
 
   useEffect(() => {
-    runOptimize(startId, endId);
+    void runOptimize(startId, endId);
   }, [startId, endId, snapshot.graph.blockedEdgeCount]);
 
   // Project WGS84 lat/lng of 30 nodes onto 760x420 SVG viewport
@@ -346,7 +346,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                     onClick={(e) => {
                       e.stopPropagation();
                       if (didDragRef.current) return;
-                      handleToggleEdge(edge.fromNodeId, edge.toNodeId);
+                      void handleToggleEdge(edge.fromNodeId, edge.toNodeId);
                     }}
                   >
                     {/* Invisible wider hit target */}

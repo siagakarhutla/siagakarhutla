@@ -3,6 +3,7 @@ import { CircularHotspotLinkedList, ActiveHotspotNodeData } from '../src/data-st
 import { ActivityUndoStack, ActivitySnapshot } from '../src/data-structures/Stack.js';
 import { ReportQueue, QueuedReport } from '../src/data-structures/Queue.js';
 import { RegionTree, RegionTreeNode } from '../src/data-structures/RegionTree.js';
+import { MinPriorityQueue } from '../src/data-structures/MinPriorityQueue.js';
 import { runDataStructureBenchmarks } from '../src/services/benchmarkService.js';
 
 function makeHotspot(id: string, code: string): ActiveHotspotNodeData {
@@ -137,6 +138,18 @@ describe('Hardened ADT Invariants & Edge Cases', () => {
     tree.attachMonitorNode('BLK-1', { id: 'M-1', code: 'M-1', name: 'Pos Uji', type: 'titik_pantau' });
     expect(tree.detachMonitorNode('BLK-1', 'M-1')).toBe(true);
     expect(tree.findNode('BLK-1')?.monitorNodes).toHaveLength(0);
+
+    const preorder = tree.collectPreorder();
+    expect(preorder.nodes.map((n) => n.id)).toEqual(['REG-ROOT', 'BLK-1']);
+  });
+
+  it('MinPriorityQueue peek inspects minimum priority element without removing it', () => {
+    const pq = new MinPriorityQueue<string>();
+    expect(pq.peek()).toBeNull();
+    pq.enqueue('far', 12.5);
+    pq.enqueue('near', 2.4);
+    expect(pq.peek()).toEqual({ value: 'near', priority: 2.4 });
+    expect(pq.size()).toBe(2);
   });
 
   it('runDataStructureBenchmarks measures all 6 ADTs across requested dataset tiers', () => {

@@ -233,7 +233,7 @@ export const AdminCommandCenter: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadSnapshot();
+    void loadSnapshot();
   }, [loadSnapshot]);
 
   const handleGlobalUndo = useCallback(async () => {
@@ -252,7 +252,7 @@ export const AdminCommandCenter: React.FC = () => {
         const tag = (e.target as HTMLElement)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         e.preventDefault();
-        handleGlobalUndo();
+        void handleGlobalUndo();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -455,7 +455,7 @@ export const AdminCommandCenter: React.FC = () => {
       }
     };
 
-    runAutoTick();
+    void runAutoTick();
     const timer = setInterval(runAutoTick, 6000);
     return () => {
       cancelled = true;

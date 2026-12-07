@@ -110,7 +110,7 @@ export const ReporterDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, []);
 
   const areaGauge = useMemo(() => {

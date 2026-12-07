@@ -40,8 +40,7 @@ export class MinPriorityQueue<T> {
     }
 
     const min = this.heap[0];
-    const last = this.heap.pop()!;
-    this.heap[0] = last;
+    this.heap[0] = this.heap.pop()!;
     this.operationSteps += 1;
     this.bubbleDown(0);
     return min;

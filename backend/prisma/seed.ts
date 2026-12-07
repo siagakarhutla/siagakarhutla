@@ -269,7 +269,7 @@ async function main(): Promise<void> {
       },
     });
 
-    const h4 = await prisma.hotspot.create({
+    await prisma.hotspot.create({
       data: {
         nodeId: 'SBR-04',
         reporterId: reporterUser.id,
@@ -285,7 +285,7 @@ async function main(): Promise<void> {
       },
     });
 
-    const h5 = await prisma.hotspot.create({
+    await prisma.hotspot.create({
       data: {
         nodeId: 'TRT-02',
         reporterId: reporterUser.id,

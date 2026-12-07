@@ -41,7 +41,7 @@ export const ResponderDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, []);
 
   const showToast = (msg: string) => {

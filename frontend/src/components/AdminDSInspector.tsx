@@ -199,7 +199,7 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
             <button
               onClick={() => {
                 setActiveDS('recursive');
-                handleRunAggregate(node.id);
+                void handleRunAggregate(node.id);
               }}
               className="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold"
             >
