@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../middleware/auth.js';
 import { dsManager } from '../services/DataStructureManager.js';
+import { selectSimulationTickPlan } from '../services/simulationTickHelper.js';
 
 export const simulationRouter = Router();
 
@@ -104,51 +105,51 @@ simulationRouter.post(
   },
 );
 
-/** POST /api/simulation/tick - Execute a single auto-simulation telemetry tick on a random monitor node */
+/** POST /api/simulation/tick - Execute a single auto-simulation telemetry tick with guaranteed state transition */
 simulationRouter.post(
   '/tick',
   requireAuth,
   requireRole('admin'),
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const vertices = dsManager.routeGraph.getVertices().filter((v) => v.type !== 'posko');
-      const target = vertices[Math.floor(Math.random() * vertices.length)];
-      const roll = Math.random();
+      const summaries = await dsManager.buildNodeSummaries();
+      const candidates = dsManager.routeGraph.getVertices().map((vertex) => {
+        const summary = summaries.get(vertex.id);
+        return {
+          vertex,
+          isActive: (summary?.activeCount ?? 0) > 0 || (summary?.waitingCount ?? 0) > 0,
+          isExtinguishing: (summary?.extinguishingCount ?? 0) > 0,
+        };
+      });
 
-      let tempC = 25 + Math.random() * 5;
-      let smokePpm = 35 + Math.random() * 40;
-      let humidityPct = 60 + Math.random() * 15;
-      let soilMoisturePct = 58 + Math.random() * 18;
-
-      if (roll > 0.72) {
-        tempC = 51 + Math.random() * 14;
-        smokePpm = 360 + Math.random() * 120;
-        humidityPct = 18 + Math.random() * 10;
-        soilMoisturePct = 12 + Math.random() * 10;
-      } else if (roll > 0.45) {
-        tempC = 39 + Math.random() * 9;
-        smokePpm = 190 + Math.random() * 130;
-        humidityPct = 30 + Math.random() * 12;
-        soilMoisturePct = 24 + Math.random() * 12;
+      const plan = selectSimulationTickPlan(candidates);
+      if (!plan) {
+        res.status(409).json({
+          error: 'Seluruh titik pantau sedang ditangani Regu TRC.',
+        });
+        return;
       }
 
       const result = await dsManager.applySensorTelemetry({
-        nodeId: target.id,
+        nodeId: plan.targetNode.id,
         actorId: req.user!.userId,
         actorName: req.user!.name,
-        tempC: Number(tempC.toFixed(1)),
-        smokePpm: Math.round(smokePpm),
-        humidityPct: Math.round(humidityPct),
-        soilMoisturePct: Math.round(soilMoisturePct),
-        description: `Auto-tick simulasi telemetri pada ${target.code} (${target.name}).`,
+        tempC: plan.tempC,
+        smokePpm: plan.smokePpm,
+        humidityPct: plan.humidityPct,
+        soilMoisturePct: plan.soilMoisturePct,
+        description: `Auto-tick simulasi telemetri pada ${plan.targetNode.code} (${plan.targetNode.name}) — ${plan.statusLabel}.`,
       });
 
       res.json({
-        targetNode: target,
-        tempC: Number(tempC.toFixed(1)),
-        smokePpm: Math.round(smokePpm),
-        humidityPct: Math.round(humidityPct),
-        soilMoisturePct: Math.round(soilMoisturePct),
+        targetNode: plan.targetNode,
+        tempC: plan.tempC,
+        smokePpm: plan.smokePpm,
+        humidityPct: plan.humidityPct,
+        soilMoisturePct: plan.soilMoisturePct,
+        visualStatus: plan.visualStatus,
+        statusLabel: plan.statusLabel,
+        transition: plan.transition,
         result,
       });
     } catch (error) {

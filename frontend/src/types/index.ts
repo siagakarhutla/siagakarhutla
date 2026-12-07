@@ -263,6 +263,30 @@ export interface DispatchNotice {
   message: string;
 }
 
+export type TickVisualStatus = 'kebakaran' | 'asap_tinggi' | 'siaga' | 'aman';
+
+export interface SimulationTickResponse {
+  targetNode: GraphVertex;
+  tempC: number;
+  smokePpm: number;
+  humidityPct: number;
+  soilMoisturePct: number;
+  visualStatus: TickVisualStatus;
+  statusLabel: string;
+  transition: 'anomaly' | 'recovery';
+}
+
+export interface SimulationToast {
+  id: number;
+  nodeCode: string;
+  nodeName: string;
+  tempC: number;
+  smokePpm: number;
+  visualStatus: TickVisualStatus;
+  statusLabel: string;
+  transition: 'anomaly' | 'recovery';
+}
+
 export interface FullSystemSnapshot {
   summaryPills: {
     stackSize: number;

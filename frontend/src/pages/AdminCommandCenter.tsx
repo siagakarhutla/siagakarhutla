@@ -9,6 +9,11 @@ import {
   LogOut,
   RefreshCw,
   Truck,
+  Play,
+  Pause,
+  Undo2,
+  Activity,
+  X,
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { MapView } from '../components/MapView';
@@ -25,6 +30,9 @@ import {
   FullSystemSnapshot,
   MonitorNode,
   NearestResponderResponse,
+  SimulationTickResponse,
+  SimulationToast,
+  TickVisualStatus,
 } from '../types';
 
 type CommandTab = 'map' | 'device' | 'nodes' | 'ds' | 'how';
@@ -128,12 +136,50 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
   const [autoSim, setAutoSim] = useState(false);
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [dispatchNotice, setDispatchNotice] = useState<DispatchNotice | null>(null);
+  const [simToast, setSimToast] = useState<SimulationToast | null>(null);
 
   const snapshotRef = useRef<FullSystemSnapshot | null>(null);
   const activeDispatchesRef = useRef<ActiveDispatch[]>([]);
   const inFlightTargetsRef = useRef<Set<string>>(new Set());
   const extinguishTriggeredRef = useRef<Set<string>>(new Set());
   const handlingTriggeredRef = useRef<Set<string>>(new Set());
+  const simToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const dismissSimToast = useCallback(() => {
+    if (simToastTimerRef.current) {
+      clearTimeout(simToastTimerRef.current);
+      simToastTimerRef.current = null;
+    }
+    setSimToast(null);
+  }, []);
+
+  const showSimToast = useCallback((tick: SimulationTickResponse) => {
+    if (simToastTimerRef.current) {
+      clearTimeout(simToastTimerRef.current);
+    }
+    setSimToast({
+      id: Date.now(),
+      nodeCode: tick.targetNode.code,
+      nodeName: tick.targetNode.name,
+      tempC: tick.tempC,
+      smokePpm: tick.smokePpm,
+      visualStatus: tick.visualStatus,
+      statusLabel: tick.statusLabel,
+      transition: tick.transition,
+    });
+    simToastTimerRef.current = setTimeout(() => {
+      setSimToast(null);
+      simToastTimerRef.current = null;
+    }, 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (simToastTimerRef.current) {
+        clearTimeout(simToastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     snapshotRef.current = snapshot;
@@ -346,15 +392,20 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
     [loadSnapshot],
   );
 
-  // Auto-simulation periodic tick (every 6 seconds when enabled) + automatic nearest-responder dispatch
+  // Auto-simulation periodic tick (runs immediately on enable, then every 6 seconds) + automatic nearest-responder dispatch
   useEffect(() => {
     if (!autoSim) return;
 
+    let cancelled = false;
+
     const runAutoTick = async () => {
       try {
-        await apiRequest('/simulation/tick', { method: 'POST' });
+        const tick = await apiRequest<SimulationTickResponse>('/simulation/tick', { method: 'POST' });
+        if (cancelled) return;
+        showSimToast(tick);
+
         const freshSnapshot = await loadSnapshot();
-        if (!freshSnapshot) return;
+        if (cancelled || !freshSnapshot) return;
 
         // If any unhandled fire/high-smoke node exists and a responder is Siaga, auto-dispatch via Dijkstra
         const hasAvailableResponder = activeDispatchesRef.current.length < freshSnapshot.responders.length;
@@ -373,9 +424,13 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
       }
     };
 
+    runAutoTick();
     const timer = setInterval(runAutoTick, 6000);
-    return () => clearInterval(timer);
-  }, [autoSim, loadSnapshot, handleDispatchTrc]);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [autoSim, loadSnapshot, handleDispatchTrc, showSimToast]);
 
   // Multi-Unit TRC Finite State Machine loop (runs across all tabs while any dispatch is active)
   const hasActiveDispatches = activeDispatches.length > 0;
@@ -599,16 +654,6 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
     return () => clearInterval(timer);
   }, [hasActiveDispatches, loadSnapshot]);
 
-  const handleManualTick = useCallback(async () => {
-    setBusyMsg('Menjalankan simulasi telemetri acak...');
-    try {
-      await apiRequest('/simulation/tick', { method: 'POST' });
-      await loadSnapshot();
-    } finally {
-      setBusyMsg(null);
-    }
-  }, [loadSnapshot]);
-
   const tabs: Array<{ id: CommandTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'map', label: '1. Peta Live View', icon: MapIcon },
     { id: 'device', label: '2. Perangkat & Simulasi', icon: Cpu },
@@ -617,6 +662,14 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
     { id: 'how', label: '5. Cara Kerja', icon: BookOpen },
   ];
 
+  const simToastStyles: Record<TickVisualStatus, { dot: string; badge: string }> = {
+    kebakaran: { dot: 'bg-red-500', badge: 'bg-red-500/20 text-red-200 border-red-400/40' },
+    asap_tinggi: { dot: 'bg-amber-400', badge: 'bg-amber-500/20 text-amber-200 border-amber-400/40' },
+    siaga: { dot: 'bg-yellow-400', badge: 'bg-yellow-500/20 text-yellow-100 border-yellow-400/40' },
+    aman: { dot: 'bg-emerald-400', badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+  };
+
+  const stackSize = snapshot?.stack.size ?? 0;
   const primaryDispatch = activeDispatches[0] ?? null;
 
   return (
@@ -676,26 +729,68 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
           </div>
         </div>
 
-        {/* 5-Tab Navigation Bar */}
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto pb-2">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* 5-Tab Navigation Bar + Global Simulation & Undo Controls */}
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pb-2.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 border-t border-slate-800/80 pt-2 xl:border-t-0 xl:pt-0">
+            <button
+              onClick={() => setAutoSim((v) => !v)}
+              title={
+                autoSim
+                  ? 'Klik untuk mematikan Simulasi Otomatis lintas tab'
+                  : 'Aktifkan Simulasi Otomatis lintas tab (pembaruan telemetri tiap 6 detik)'
+              }
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap ${
+                autoSim
+                  ? 'bg-emerald-600/90 hover:bg-emerald-600 text-white border-emerald-400/60 shadow-sm shadow-emerald-950/40'
+                  : 'bg-white/10 hover:bg-white/15 text-slate-200 border-slate-700'
+              }`}
+            >
+              {autoSim ? (
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-200 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-300" />
+                </span>
+              ) : (
+                <Play className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              )}
+              {autoSim && <Pause className="w-3.5 h-3.5 shrink-0" />}
+              <span>Simulasi Otomatis: {autoSim ? 'Hidup' : 'Mati'}</span>
+            </button>
+
+            <button
+              onClick={handleGlobalUndo}
+              disabled={stackSize === 0}
+              title="Batalkan aksi terakhir (Ctrl+Z)"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:hover:bg-white/10 border border-slate-700 text-white text-xs font-bold transition-colors whitespace-nowrap"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>Undo</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-extrabold leading-none">
+                {stackSize}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -714,9 +809,6 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
                 highlightedRoute={highlightedRoute}
                 onClearHighlightedRoute={() => setHighlightedRoute(null)}
                 activeDispatches={activeDispatches}
-                autoSim={autoSim}
-                onToggleAutoSim={() => setAutoSim((v) => !v)}
-                onManualTick={handleManualTick}
                 onDispatchTrc={(nodeId) => handleDispatchTrc(nodeId)}
                 busyMsg={busyMsg}
                 dispatchNotice={dispatchNotice}
@@ -728,7 +820,6 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
                   setSimNodeId(nodeId);
                   setActiveTab('device');
                 }}
-                onUndo={handleGlobalUndo}
               />
             )}
 
@@ -782,6 +873,47 @@ export const AdminCommandCenter: React.FC<AdminCommandCenterProps> = ({ onBackTo
           </>
         )}
       </main>
+
+      {/* Global Floating Toast for Auto-Simulation Telemetry Ticks */}
+      {simToast && (
+        <div
+          key={simToast.id}
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 inset-x-4 sm:left-auto sm:right-4 sm:max-w-md z-50"
+        >
+          <div className="rounded-2xl bg-slate-950/95 text-white border border-slate-700/80 shadow-2xl px-4 py-3 flex items-start gap-3 backdrop-blur-md">
+            <div className="mt-0.5 flex items-center justify-center w-7 h-7 rounded-xl bg-white/10 shrink-0">
+              <Activity className="w-4 h-4 text-emerald-300" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Simulasi Telemetri
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${simToastStyles[simToast.visualStatus].badge}`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${simToastStyles[simToast.visualStatus].dot}`} />
+                  {simToast.statusLabel}
+                </span>
+              </div>
+              <div className="text-xs font-semibold text-white leading-snug">
+                {simToast.nodeCode} ({simToast.nodeName}) →{' '}
+                <span className="font-mono text-emerald-300">{simToast.tempC}°C</span> •{' '}
+                <span className="font-mono text-amber-300">{simToast.smokePpm} ppm</span>
+              </div>
+            </div>
+            <button
+              onClick={dismissSimToast}
+              title="Tutup notifikasi simulasi"
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
