@@ -1,17 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { MapContainer, TileLayer, CircleMarker, Marker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
 import {
-  Truck,
+  HardHat,
   Layers,
   ShieldCheck,
   Flame,
   Cpu,
-  Navigation,
+  Radar,
   Maximize2,
   X,
   AlertCircle,
   CheckCircle2,
   Info,
+  Thermometer,
+  Wind,
 } from 'lucide-react';
 import {
   ActiveDispatch,
@@ -86,18 +89,395 @@ const FitAllBounds: React.FC<{
   return null;
 };
 
-function getDispatchMarkerPosition(dispatch: ActiveDispatch): [number, number] | null {
-  if (dispatch.routeCoords.length === 0) return null;
-  if (dispatch.stage === 'Kembali ke Posko') {
-    const reversed = [...dispatch.routeCoords].reverse();
-    const idx = Math.min(reversed.length - 1, Math.floor((dispatch.progress / 100) * (reversed.length - 1)));
-    return reversed[idx];
+/**
+ * Compute cumulative Euclidean arc-lengths along a polyline for uniform-speed linear interpolation.
+ */
+function buildCumulativeDistances(coords: [number, number][]): number[] {
+  if (coords.length === 0) return [];
+  const cumulative = [0];
+  let total = 0;
+  for (let i = 1; i < coords.length; i += 1) {
+    const dLat = coords[i][0] - coords[i - 1][0];
+    const dLng = coords[i][1] - coords[i - 1][1];
+    total += Math.hypot(dLat, dLng);
+    cumulative.push(total);
   }
-  const idx = Math.min(
-    dispatch.routeCoords.length - 1,
-    Math.floor((dispatch.travelProgress / 100) * (dispatch.routeCoords.length - 1)),
+  return cumulative;
+}
+
+/**
+ * Sample an interpolated [lat, lng] point and horizontal facing direction along a polyline.
+ */
+function samplePolylineAtFraction(
+  coords: [number, number][],
+  cumulative: number[],
+  fraction: number,
+): { pos: [number, number]; facingLeft: boolean } {
+  if (coords.length === 0) {
+    return { pos: [-7.758, 112.605], facingLeft: true };
+  }
+  if (coords.length === 1) {
+    return { pos: coords[0], facingLeft: true };
+  }
+
+  const clamped = Math.max(0, Math.min(1, fraction));
+  const totalLen = cumulative[cumulative.length - 1] ?? 0;
+
+  if (totalLen <= 1e-12) {
+    return { pos: coords[0], facingLeft: true };
+  }
+
+  const targetDist = clamped * totalLen;
+  let segIdx = 0;
+  while (segIdx < cumulative.length - 2 && cumulative[segIdx + 1] < targetDist) {
+    segIdx += 1;
+  }
+
+  const segStart = cumulative[segIdx];
+  const segEnd = cumulative[segIdx + 1];
+  const segLen = segEnd - segStart;
+  const localT = segLen > 1e-12 ? (targetDist - segStart) / segLen : 0;
+
+  const p0 = coords[segIdx];
+  const p1 = coords[segIdx + 1];
+  const lat = p0[0] + (p1[0] - p0[0]) * localT;
+  const lng = p0[1] + (p1[1] - p0[1]) * localT;
+  const facingLeft = p1[1] - p0[1] <= 0;
+
+  return { pos: [lat, lng], facingLeft };
+}
+
+/**
+ * Create a Leaflet DivIcon SVG for a TRC foot responder with backpack pump (and water spray/steam when extinguishing).
+ */
+function createTrcWalkerIcon(
+  color: string,
+  stage: ActiveDispatch['stage'],
+  facingLeft: boolean,
+): L.DivIcon {
+  const isExtinguishing = stage === 'Memadamkan';
+  const width = isExtinguishing ? 68 : 42;
+  const height = 46;
+  const anchorX = isExtinguishing ? 44 : 21;
+  const anchorY = 38;
+
+  // Flip character horizontally when heading east (right)
+  const flipTransform = facingLeft ? '' : 'translate(42, 0) scale(-1, 1)';
+  const walkerBodyTransform = isExtinguishing ? 'translate(24, 0)' : '';
+
+  const waterAndSteamSvg = isExtinguishing
+    ? `
+      <g>
+        <!-- Water stream arc from nozzle to fire target -->
+        <path d="M 32 23 Q 19 16 7 29" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" opacity="0.45" />
+        <path d="M 32 23 Q 19 16 7 29" fill="none" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round" class="sim-water-stream" />
+        <!-- Splash droplets -->
+        <circle cx="7" cy="29" r="2.2" fill="#7dd3fc" />
+        <circle cx="11" cy="26" r="1.5" fill="#bae6fd" />
+        <!-- Rising steam puffs -->
+        <circle cx="8" cy="24" r="4.2" fill="#f8fafc" opacity="0.88" class="sim-steam" />
+        <circle cx="13" cy="21" r="3.4" fill="#e2e8f0" opacity="0.82" class="sim-steam" style="animation-delay:0.35s" />
+        <circle cx="5" cy="20" r="3.0" fill="#f8fafc" opacity="0.78" class="sim-steam" style="animation-delay:0.7s" />
+      </g>
+    `
+    : '';
+
+  const walkerSvg = `
+    <g transform="${walkerBodyTransform}">
+      <g transform="${isExtinguishing ? '' : flipTransform}">
+        <!-- Unit identity ground ring -->
+        <ellipse cx="21" cy="39" rx="11" ry="4.2" fill="${color}" opacity="0.28" />
+        <ellipse cx="21" cy="39" rx="7.5" ry="2.8" fill="none" stroke="${color}" stroke-width="1.8" />
+
+        <g class="${isExtinguishing ? '' : 'map-trc-bob'}">
+          <!-- Backpack jet-shooter water tank -->
+          <rect x="23" y="16" width="7.5" height="13.5" rx="2.5" fill="#ea580c" stroke="#fed7aa" stroke-width="0.9" />
+          <rect x="25" y="13.5" width="3.8" height="2.6" rx="0.8" fill="#334155" />
+          <circle cx="26.8" cy="22.5" r="2" fill="${color}" stroke="#ffffff" stroke-width="0.8" />
+
+          <!-- Legs / hiking boots -->
+          <line x1="19" y1="29" x2="15.5" y2="38" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round" class="${isExtinguishing ? '' : 'map-trc-leg-a'}" />
+          <line x1="22.5" y1="29" x2="26" y2="38" stroke="#1e293b" stroke-width="3.2" stroke-linecap="round" class="${isExtinguishing ? '' : 'map-trc-leg-b'}" />
+
+          <!-- Torso with high-vis reflective vest -->
+          <rect x="16" y="17" width="8.5" height="13.5" rx="2.6" fill="#f97316" stroke="#ffffff" stroke-width="0.7" />
+          <rect x="16.4" y="21.5" width="7.7" height="2" fill="#fef08a" />
+          <rect x="16.4" y="25.5" width="7.7" height="1.7" fill="#fef08a" />
+
+          <!-- Head & yellow SAR safety helmet -->
+          <circle cx="20.2" cy="12.5" r="4.1" fill="#fde68a" />
+          <path d="M 15.2 12 C 15.2 6.8 25.2 6.8 25.2 12 Z" fill="#facc15" stroke="#a16207" stroke-width="0.9" />
+          <rect x="14.2" y="11.3" width="9.2" height="1.6" rx="0.8" fill="#eab308" />
+
+          <!-- Arm & jet-shooter spray nozzle -->
+          <line x1="17.8" y1="20.5" x2="11" y2="23" stroke="#f97316" stroke-width="2.6" stroke-linecap="round" />
+          <line x1="12.5" y1="23" x2="7.5" y2="23" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" />
+        </g>
+      </g>
+    </g>
+  `;
+
+  return L.divIcon({
+    className: 'map-custom-icon',
+    html: `
+      <div style="width:${width}px;height:${height}px;pointer-events:auto;filter:drop-shadow(0 2px 3px rgba(15,23,42,0.45));">
+        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+          ${waterAndSteamSvg}
+          ${walkerSvg}
+        </svg>
+      </div>
+    `,
+    iconSize: [width, height],
+    iconAnchor: [anchorX, anchorY],
+    tooltipAnchor: [0, -34],
+  });
+}
+
+/**
+ * Create a distinct basecamp tent DivIcon for the 4 official Posko nodes.
+ */
+function createPoskoIcon(badgeColor: string, isPatrolCursor: boolean, statusRingColor?: string): L.DivIcon {
+  const size = 44;
+  const patrolRing = isPatrolCursor
+    ? `<div class="patrol-pulse" style="position:absolute;inset:2px;border-radius:9999px;border:3px solid #0f172a;background:rgba(16,185,129,0.18);"></div>`
+    : '';
+  const alertRing = statusRingColor
+    ? `<div class="map-fire-ripple" style="position:absolute;top:50%;left:50%;width:28px;height:28px;border-radius:9999px;border:2.5px solid ${statusRingColor};"></div>`
+    : '';
+
+  return L.divIcon({
+    className: 'map-custom-icon',
+    html: `
+      <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
+        ${patrolRing}
+        ${alertRing}
+        <div style="position:relative;width:28px;height:28px;border-radius:9px;background:${badgeColor};border:2.5px solid ${isPatrolCursor ? '#0f172a' : '#ffffff'};box-shadow:0 2px 6px rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:center;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 21 14 3" />
+            <path d="M20.5 21 10 3" />
+            <path d="M15.5 21 12 15l-3.5 6" />
+            <path d="M2 21h20" />
+          </svg>
+        </div>
+      </div>
+    `,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    tooltipAnchor: [0, -16],
+    popupAnchor: [0, -14],
+  });
+}
+
+/**
+ * Create an animated DivIcon for critical hotspots (kebakaran, asap_tinggi, ditangani) or the active monitoring focus.
+ */
+function createAnimatedNodeIcon(
+  variant: 'fire' | 'smoke' | 'handled' | 'patrol',
+  fillColor: string,
+  isPatrolCursor: boolean,
+): L.DivIcon {
+  const size = 44;
+
+  const patrolRing = isPatrolCursor
+    ? `<div class="patrol-pulse" style="position:absolute;inset:2px;border-radius:9999px;border:3px solid #0f172a;background:rgba(15,23,42,0.1);"></div>`
+    : '';
+
+  if (variant === 'fire') {
+    return L.divIcon({
+      className: 'map-custom-icon',
+      html: `
+        <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
+          <div class="map-fire-ripple" style="position:absolute;top:50%;left:50%;width:22px;height:22px;border-radius:9999px;border:2.5px solid #dc2626;background:rgba(220,38,38,0.22);"></div>
+          <div class="map-fire-ripple-delay" style="position:absolute;top:50%;left:50%;width:22px;height:22px;border-radius:9999px;border:2px solid #ef4444;"></div>
+          ${patrolRing}
+          <div style="position:relative;width:24px;height:24px;border-radius:9999px;background:#dc2626;border:2.5px solid ${isPatrolCursor ? '#0f172a' : '#ffffff'};box-shadow:0 2px 6px rgba(220,38,38,0.55);display:flex;align-items:center;justify-content:center;">
+            <svg width="13" height="13" viewBox="0 0 24 24" class="map-flame-beat" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2c.6 3.5 3.8 5.2 4.8 8.4.7 2.2.1 5.1-1.9 6.8-.9.8-2 1.3-3.1 1.3-2.9 0-5.3-2.4-5.3-5.4 0-2.5 1.3-4.6 2.8-6.4.4 1.3 1.1 2.2 2 2.6-.2-2.6.1-5.1.7-7.3z" fill="#fef08a" />
+              <path d="M12 10.5c1.1 1.6 2.1 2.7 2.1 4.4 0 1.3-1 2.3-2.1 2.3s-2.1-1-2.1-2.3c0-1.4.8-2.6 2.1-4.4z" fill="#ffffff" />
+            </svg>
+          </div>
+        </div>
+      `,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+      tooltipAnchor: [0, -14],
+      popupAnchor: [0, -12],
+    });
+  }
+
+  if (variant === 'smoke') {
+    return L.divIcon({
+      className: 'map-custom-icon',
+      html: `
+        <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
+          <div class="map-amber-pulse" style="position:absolute;top:50%;left:50%;width:22px;height:22px;border-radius:9999px;background:rgba(245,158,11,0.34);border:2px solid #d97706;"></div>
+          ${patrolRing}
+          <div style="position:relative;width:19px;height:19px;border-radius:9999px;background:${fillColor};border:2.5px solid ${isPatrolCursor ? '#0f172a' : '#ffffff'};box-shadow:0 1px 5px rgba(180,83,9,0.45);"></div>
+        </div>
+      `,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+      tooltipAnchor: [0, -12],
+      popupAnchor: [0, -10],
+    });
+  }
+
+  if (variant === 'handled') {
+    return L.divIcon({
+      className: 'map-custom-icon',
+      html: `
+        <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
+          <div class="map-handled-pulse" style="position:absolute;top:50%;left:50%;width:20px;height:20px;border-radius:9999px;background:rgba(234,88,12,0.28);border:2px solid #ea580c;"></div>
+          ${patrolRing}
+          <div style="position:relative;width:18px;height:18px;border-radius:9999px;background:${fillColor};border:2.5px solid ${isPatrolCursor ? '#0f172a' : '#ffffff'};box-shadow:0 1px 5px rgba(234,88,12,0.45);"></div>
+        </div>
+      `,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+      tooltipAnchor: [0, -12],
+      popupAnchor: [0, -10],
+    });
+  }
+
+  // Patrol radar cursor on a non-critical node (or temp/smoke layer)
+  return L.divIcon({
+    className: 'map-custom-icon',
+    html: `
+      <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
+        ${patrolRing}
+        <div style="position:relative;width:18px;height:18px;border-radius:9999px;background:${fillColor};border:3px solid #0f172a;box-shadow:0 1px 5px rgba(15,23,42,0.45);"></div>
+      </div>
+    `,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    tooltipAnchor: [0, -12],
+    popupAnchor: [0, -10],
+  });
+}
+
+/**
+ * Smoothly interpolated TRC foot responder marker driven by requestAnimationFrame along OSM route polylines.
+ */
+const AnimatedTrcMarker: React.FC<{ dispatch: ActiveDispatch }> = ({ dispatch }) => {
+  const markerRef = useRef<L.Marker | null>(null);
+
+  const activeCoords = useMemo(
+    () => (dispatch.stage === 'Kembali ke Posko' ? [...dispatch.routeCoords].reverse() : dispatch.routeCoords),
+    [dispatch.routeCoords, dispatch.stage],
   );
-  return dispatch.routeCoords[idx];
+
+  const cumulativeDist = useMemo(() => buildCumulativeDistances(activeCoords), [activeCoords]);
+
+  const targetFraction =
+    dispatch.stage === 'Kembali ke Posko' ? dispatch.progress / 100 : dispatch.travelProgress / 100;
+
+  const initialSample = useMemo(
+    () => samplePolylineAtFraction(activeCoords, cumulativeDist, targetFraction),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const [facingLeft, setFacingLeft] = useState<boolean>(initialSample.facingLeft);
+  const facingLeftRef = useRef<boolean>(initialSample.facingLeft);
+  const displayFractionRef = useRef<number>(targetFraction);
+  const prevStageRef = useRef<ActiveDispatch['stage']>(dispatch.stage);
+
+  useEffect(() => {
+    // Reset displayed fraction cleanly when entering the return-to-post leg
+    if (prevStageRef.current !== 'Kembali ke Posko' && dispatch.stage === 'Kembali ke Posko') {
+      displayFractionRef.current = 0;
+    }
+    prevStageRef.current = dispatch.stage;
+
+    const startFraction = displayFractionRef.current;
+    const endFraction = targetFraction;
+    const durationMs = 620;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / durationMs);
+      const currentFrac = startFraction + (endFraction - startFraction) * t;
+      displayFractionRef.current = currentFrac;
+
+      const sample = samplePolylineAtFraction(activeCoords, cumulativeDist, currentFrac);
+      if (markerRef.current) {
+        markerRef.current.setLatLng(sample.pos);
+      }
+      if (sample.facingLeft !== facingLeftRef.current) {
+        facingLeftRef.current = sample.facingLeft;
+        setFacingLeft(sample.facingLeft);
+      }
+
+      if (t < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [activeCoords, cumulativeDist, targetFraction, dispatch.stage]);
+
+  const icon = useMemo(
+    () => createTrcWalkerIcon(dispatch.color, dispatch.stage, facingLeft),
+    [dispatch.color, dispatch.stage, facingLeft],
+  );
+
+  const activeStopCode = dispatch.extinguishingNodeCode ?? dispatch.targetCode;
+  const initialPos = useMemo(
+    () => samplePolylineAtFraction(activeCoords, cumulativeDist, displayFractionRef.current).pos,
+    // Keep initial React prop stable; live updates move via setLatLng for 60fps smoothness
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dispatch.id, dispatch.stage],
+  );
+
+  return (
+    <Marker ref={markerRef} position={initialPos} icon={icon} zIndexOffset={600}>
+      <Tooltip permanent direction="top" offset={[0, -4]}>
+        <span className="font-bold text-[11px]">
+          {dispatch.responderName} ({dispatch.stage}
+          {dispatch.stage === 'Memadamkan' ? ` • ${activeStopCode}` : ''})
+        </span>
+      </Tooltip>
+    </Marker>
+  );
+};
+
+/**
+ * Compute thermal or CO smoke halo/aura layers for a monitor node.
+ */
+function getLayerAura(
+  node: MonitorNode,
+  layerMode: MapLayerMode,
+): { outerRadius: number; outerOpacity: number; innerRadius?: number; innerOpacity?: number; color: string } | null {
+  if (layerMode === 'temp') {
+    if (node.tempC >= 50) {
+      return { outerRadius: 36, outerOpacity: 0.28, innerRadius: 21, innerOpacity: 0.26, color: '#dc2626' };
+    }
+    if (node.tempC >= 38) {
+      return { outerRadius: 27, outerOpacity: 0.24, innerRadius: 16, innerOpacity: 0.2, color: '#f97316' };
+    }
+    if (node.tempC >= 32) {
+      return { outerRadius: 20, outerOpacity: 0.18, color: '#eab308' };
+    }
+    return { outerRadius: 14, outerOpacity: 0.12, color: '#10b981' };
+  }
+
+  if (layerMode === 'smoke') {
+    if (node.smokePpm >= 300) {
+      return { outerRadius: 40, outerOpacity: 0.3, innerRadius: 23, innerOpacity: 0.28, color: '#7c3aed' };
+    }
+    if (node.smokePpm >= 180) {
+      return { outerRadius: 30, outerOpacity: 0.25, innerRadius: 18, innerOpacity: 0.22, color: '#d97706' };
+    }
+    if (node.smokePpm >= 100) {
+      return { outerRadius: 22, outerOpacity: 0.2, color: '#f59e0b' };
+    }
+    return { outerRadius: 14, outerOpacity: 0.12, color: '#0ea5e9' };
+  }
+
+  return null;
 }
 
 export const MapView: React.FC<MapViewProps> = ({
@@ -156,12 +536,12 @@ export const MapView: React.FC<MapViewProps> = ({
     if (layerMode === 'temp') {
       const color =
         node.tempC >= 50 ? '#dc2626' : node.tempC >= 38 ? '#f97316' : node.tempC >= 32 ? '#eab308' : '#10b981';
-      return { color, radius: node.tempC >= 45 ? 11 : 8 };
+      return { color, radius: node.tempC >= 45 ? 10 : 7.5 };
     }
     if (layerMode === 'smoke') {
       const color =
         node.smokePpm >= 300 ? '#7c3aed' : node.smokePpm >= 180 ? '#d97706' : node.smokePpm >= 100 ? '#f59e0b' : '#0ea5e9';
-      return { color, radius: node.smokePpm >= 200 ? 11 : 8 };
+      return { color, radius: node.smokePpm >= 200 ? 10 : 7.5 };
     }
     const mapColor: Record<NodeVisualStatus, string> = {
       kebakaran: '#dc2626',
@@ -215,6 +595,88 @@ export const MapView: React.FC<MapViewProps> = ({
     },
   ];
 
+  const renderNodePopup = (node: MonitorNode) => {
+    const isSafeNode = node.visualStatus === 'aman';
+    const isNodeHandled = handledNodeIds.has(node.id);
+    const disableDispatchBtn = isSafeNode || isNodeHandled;
+
+    return (
+      <Popup minWidth={250}>
+        <div className="space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-bold text-slate-900 text-sm">
+              {node.code} — {node.name}
+            </div>
+            {node.type === 'posko' && (
+              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
+                POSKO
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 text-center">
+            <div className="rounded bg-red-50 p-1.5">
+              <div className="text-[10px] text-slate-500">Suhu</div>
+              <div className="font-bold text-red-700">{node.tempC}°C</div>
+            </div>
+            <div className="rounded bg-amber-50 p-1.5">
+              <div className="text-[10px] text-slate-500">Asap/CO</div>
+              <div className="font-bold text-amber-800">{node.smokePpm} ppm</div>
+            </div>
+            <div className="rounded bg-sky-50 p-1.5">
+              <div className="text-[10px] text-slate-500">Kel. Udara</div>
+              <div className="font-bold text-sky-700">{node.humidityPct}%</div>
+            </div>
+            <div className="rounded bg-emerald-50 p-1.5">
+              <div className="text-[10px] text-slate-500">Kel. Tanah</div>
+              <div className="font-bold text-emerald-700">{node.soilMoisturePct}%</div>
+            </div>
+          </div>
+
+          <div className="pt-1 border-t border-slate-200 grid grid-cols-2 gap-1.5">
+            <button
+              onClick={() => handleQuickAction(node.id, 'kebakaran')}
+              className="px-2 py-1.5 rounded bg-red-600 text-white font-semibold text-[11px]"
+            >
+              Picu Kebakaran
+            </button>
+            <button
+              onClick={() => handleQuickAction(node.id, 'asap_tinggi')}
+              className="px-2 py-1.5 rounded bg-amber-500 text-white font-semibold text-[11px]"
+            >
+              Picu Asap Tinggi
+            </button>
+            <button
+              onClick={() => handleQuickAction(node.id, 'padam')}
+              className="px-2 py-1.5 rounded bg-emerald-600 text-white font-semibold text-[11px]"
+            >
+              Padamkan / Aman
+            </button>
+            <button
+              onClick={() => onDispatchTrc(node.id)}
+              disabled={disableDispatchBtn}
+              title={
+                isSafeNode
+                  ? 'Titik berstatus aman tidak memerlukan pengerahan Regu TRC'
+                  : isNodeHandled
+                    ? 'Titik ini sedang ditangani oleh Regu TRC'
+                    : 'Kerahkan Regu TRC terdekat via Dijkstra'
+              }
+              className="px-2 py-1.5 rounded bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-[11px]"
+            >
+              {isNodeHandled ? 'Sedang Ditangani' : 'Kirim TRC'}
+            </button>
+          </div>
+          <button
+            onClick={() => onOpenDeviceSim(node.id)}
+            className="w-full inline-flex items-center justify-center gap-1 py-1.5 rounded border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-[11px]"
+          >
+            <Cpu className="w-3.5 h-3.5" /> Lihat Skematik Perangkat
+          </button>
+        </div>
+      </Popup>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {/* Live Toolbar */}
@@ -246,7 +708,7 @@ export const MapView: React.FC<MapViewProps> = ({
             title="Kerahkan Regu TRC terdekat via Dijkstra ke titik Kebakaran / Asap Tinggi paling mendesak"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
           >
-            <Truck className="w-3.5 h-3.5" /> Kirim TRC
+            <HardHat className="w-3.5 h-3.5" /> Kirim Regu TRC
           </button>
         </div>
       </div>
@@ -312,7 +774,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
       {/* Map + Regu TRC Sidebar */}
       <div className="grid lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-9 rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm h-[540px] relative">
+        <div className="lg:col-span-9 rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm h-[560px] relative">
           {/* Floating Map Controls (Reset View + Clear Highlighted Route) */}
           <div className="absolute top-3 right-3 z-[400] flex flex-col items-end gap-2">
             <button
@@ -381,138 +843,154 @@ export const MapView: React.FC<MapViewProps> = ({
               />
             )}
 
-            {/* Active Multi-Unit TRC Dispatches (Polylines + Animated Markers) */}
-            {activeDispatches.map((dispatch) => {
-              const markerPos = getDispatchMarkerPosition(dispatch);
-              const activeStopCode = dispatch.extinguishingNodeCode ?? dispatch.targetCode;
-              return (
-                <React.Fragment key={dispatch.id}>
-                  {dispatch.routeCoords.length >= 2 && (
-                    <Polyline
-                      positions={dispatch.routeCoords}
-                      pathOptions={{ color: dispatch.color, weight: 5, opacity: 0.9 }}
-                    />
-                  )}
-                  {markerPos && (
+            {/* Dynamic Thermal / CO Smoke Aura Halos (rendered behind nodes when temp or smoke layer is active) */}
+            {(layerMode === 'temp' || layerMode === 'smoke') &&
+              filteredNodes.map((node) => {
+                const aura = getLayerAura(node, layerMode);
+                if (!aura) return null;
+                return (
+                  <React.Fragment key={`aura-${layerMode}-${node.id}`}>
                     <CircleMarker
-                      center={markerPos}
-                      radius={11}
-                      pathOptions={{ color: '#ffffff', fillColor: dispatch.color, fillOpacity: 1, weight: 3 }}
-                    >
-                      <Tooltip permanent direction="top" offset={[0, -10]}>
-                        <span className="font-bold text-[11px]">
-                          {dispatch.responderName} ({dispatch.stage}
-                          {dispatch.stage === 'Memadamkan' ? ` • ${activeStopCode}` : ''})
-                        </span>
-                      </Tooltip>
-                    </CircleMarker>
-                  )}
-                </React.Fragment>
-              );
-            })}
+                      center={[node.latitude, node.longitude]}
+                      radius={aura.outerRadius}
+                      interactive={false}
+                      pathOptions={{
+                        stroke: false,
+                        fillColor: aura.color,
+                        fillOpacity: aura.outerOpacity,
+                      }}
+                    />
+                    {aura.innerRadius && aura.innerOpacity && (
+                      <CircleMarker
+                        center={[node.latitude, node.longitude]}
+                        radius={aura.innerRadius}
+                        interactive={false}
+                        pathOptions={{
+                          stroke: false,
+                          fillColor: aura.color,
+                          fillOpacity: aura.innerOpacity,
+                        }}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
 
-            {/* 30 Monitor Nodes */}
+            {/* Active Multi-Unit TRC Dispatches (Polylines + Smooth Interpolated Foot Responder Markers) */}
+            {activeDispatches.map((dispatch) => (
+              <React.Fragment key={dispatch.id}>
+                {dispatch.routeCoords.length >= 2 && (
+                  <Polyline
+                    positions={dispatch.routeCoords}
+                    pathOptions={{ color: dispatch.color, weight: 5, opacity: 0.9 }}
+                  />
+                )}
+                {dispatch.routeCoords.length >= 1 && <AnimatedTrcMarker dispatch={dispatch} />}
+              </React.Fragment>
+            ))}
+
+            {/* 30 Monitor & Posko Nodes */}
             {filteredNodes.map((node) => {
               const style = getMarkerStyle(node);
               const isPatrolCursor = node.id === patrolNodeId;
-              const isSafeNode = node.visualStatus === 'aman';
-              const isNodeHandled = handledNodeIds.has(node.id);
-              const disableDispatchBtn = isSafeNode || isNodeHandled;
+              const tooltipLabel = (
+                <Tooltip direction="top" offset={[0, -6]}>
+                  <span className="font-bold text-xs">{node.code}</span> — {node.name}
+                  {node.type === 'posko' ? ' (Posko)' : ''}
+                  {layerMode === 'temp' ? ` • ${node.tempC}°C` : ''}
+                  {layerMode === 'smoke' ? ` • ${node.smokePpm} ppm` : ''}
+                  {isPatrolCursor ? ' [FOKUS CEK BERKALA]' : ''}
+                </Tooltip>
+              );
 
+              // 1. Official Basecamp / Posko Marker (distinct tent badge)
+              if (node.type === 'posko') {
+                const statusRingColor =
+                  layerMode === 'status' && node.visualStatus === 'kebakaran' ? '#dc2626' : undefined;
+                const poskoIcon = createPoskoIcon(style.color, isPatrolCursor, statusRingColor);
+                return (
+                  <Marker
+                    key={`posko-${node.id}-${layerMode}-${node.visualStatus}-${isPatrolCursor}`}
+                    position={[node.latitude, node.longitude]}
+                    icon={poskoIcon}
+                    zIndexOffset={isPatrolCursor ? 350 : 220}
+                  >
+                    {tooltipLabel}
+                    {renderNodePopup(node)}
+                  </Marker>
+                );
+              }
+
+              // 2. Animated Hotspot Markers in Status Layer (kebakaran / asap_tinggi / ditangani)
+              if (
+                layerMode === 'status' &&
+                (node.visualStatus === 'kebakaran' ||
+                  node.visualStatus === 'asap_tinggi' ||
+                  node.visualStatus === 'ditangani')
+              ) {
+                const variant =
+                  node.visualStatus === 'kebakaran'
+                    ? 'fire'
+                    : node.visualStatus === 'asap_tinggi'
+                      ? 'smoke'
+                      : 'handled';
+                const hotspotIcon = createAnimatedNodeIcon(variant, style.color, isPatrolCursor);
+                return (
+                  <Marker
+                    key={`anim-${node.id}-${variant}-${isPatrolCursor}`}
+                    position={[node.latitude, node.longitude]}
+                    icon={hotspotIcon}
+                    zIndexOffset={variant === 'fire' ? 400 : isPatrolCursor ? 350 : 250}
+                  >
+                    {tooltipLabel}
+                    {renderNodePopup(node)}
+                  </Marker>
+                );
+              }
+
+              // 3. Active Monitoring Cycle Focus (patrol-pulse radar ring on any layer/status)
+              if (isPatrolCursor) {
+                const patrolIcon = createAnimatedNodeIcon('patrol', style.color, true);
+                return (
+                  <Marker
+                    key={`patrol-${node.id}-${layerMode}-${style.color}`}
+                    position={[node.latitude, node.longitude]}
+                    icon={patrolIcon}
+                    zIndexOffset={350}
+                  >
+                    {tooltipLabel}
+                    {renderNodePopup(node)}
+                  </Marker>
+                );
+              }
+
+              // 4. Standard Lightweight CircleMarker for Siaga / Aman / Temp / Smoke nodes
               return (
                 <CircleMarker
                   key={node.id}
                   center={[node.latitude, node.longitude]}
-                  radius={isPatrolCursor ? style.radius + 3 : style.radius}
+                  radius={style.radius}
                   pathOptions={{
-                    color: isPatrolCursor ? '#0f172a' : '#ffffff',
-                    weight: isPatrolCursor ? 3.5 : 2,
+                    color: '#ffffff',
+                    weight: 2,
                     fillColor: style.color,
-                    fillOpacity: 0.92,
+                    fillOpacity: 0.94,
                   }}
                 >
-                  <Tooltip direction="top" offset={[0, -6]}>
-                    <span className="font-bold text-xs">{node.code}</span> — {node.name}
-                    {isPatrolCursor ? ' [KURSOR PATROLI]' : ''}
-                  </Tooltip>
-                  <Popup minWidth={250}>
-                    <div className="space-y-2 text-xs">
-                      <div className="font-bold text-slate-900 text-sm">
-                        {node.code} — {node.name}
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5 text-center">
-                        <div className="rounded bg-red-50 p-1.5">
-                          <div className="text-[10px] text-slate-500">Suhu</div>
-                          <div className="font-bold text-red-700">{node.tempC}°C</div>
-                        </div>
-                        <div className="rounded bg-amber-50 p-1.5">
-                          <div className="text-[10px] text-slate-500">Asap/CO</div>
-                          <div className="font-bold text-amber-800">{node.smokePpm} ppm</div>
-                        </div>
-                        <div className="rounded bg-sky-50 p-1.5">
-                          <div className="text-[10px] text-slate-500">Kel. Udara</div>
-                          <div className="font-bold text-sky-700">{node.humidityPct}%</div>
-                        </div>
-                        <div className="rounded bg-emerald-50 p-1.5">
-                          <div className="text-[10px] text-slate-500">Kel. Tanah</div>
-                          <div className="font-bold text-emerald-700">{node.soilMoisturePct}%</div>
-                        </div>
-                      </div>
-
-                      <div className="pt-1 border-t border-slate-200 grid grid-cols-2 gap-1.5">
-                        <button
-                          onClick={() => handleQuickAction(node.id, 'kebakaran')}
-                          className="px-2 py-1.5 rounded bg-red-600 text-white font-semibold text-[11px]"
-                        >
-                          Picu Kebakaran
-                        </button>
-                        <button
-                          onClick={() => handleQuickAction(node.id, 'asap_tinggi')}
-                          className="px-2 py-1.5 rounded bg-amber-500 text-white font-semibold text-[11px]"
-                        >
-                          Picu Asap Tinggi
-                        </button>
-                        <button
-                          onClick={() => handleQuickAction(node.id, 'padam')}
-                          className="px-2 py-1.5 rounded bg-emerald-600 text-white font-semibold text-[11px]"
-                        >
-                          Padamkan / Aman
-                        </button>
-                        <button
-                          onClick={() => onDispatchTrc(node.id)}
-                          disabled={disableDispatchBtn}
-                          title={
-                            isSafeNode
-                              ? 'Titik berstatus aman tidak memerlukan pengerahan Regu TRC'
-                              : isNodeHandled
-                                ? 'Titik ini sedang ditangani oleh Regu TRC'
-                                : 'Kerahkan Regu TRC terdekat via Dijkstra'
-                          }
-                          className="px-2 py-1.5 rounded bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-[11px]"
-                        >
-                          {isNodeHandled ? 'Sedang Ditangani' : 'Kirim TRC'}
-                        </button>
-                      </div>
-                      <button
-                        onClick={() => onOpenDeviceSim(node.id)}
-                        className="w-full inline-flex items-center justify-center gap-1 py-1.5 rounded border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-[11px]"
-                      >
-                        <Cpu className="w-3.5 h-3.5" /> Lihat Skematik Perangkat
-                      </button>
-                    </div>
-                  </Popup>
+                  {tooltipLabel}
+                  {renderNodePopup(node)}
                 </CircleMarker>
               );
             })}
           </MapContainer>
         </div>
 
-        {/* Regu TRC Status & Patrol Cursor Panel */}
+        {/* Regu TRC Status, Monitoring Cycle, & Dynamic Map Legend Sidebar */}
         <div className="lg:col-span-3 space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Truck className="w-4 h-4 text-orange-600" /> Panel Regu TRC
+                <HardHat className="w-4 h-4 text-orange-600" /> Panel Regu TRC
               </h3>
               {activeDispatches.length > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[10px] font-extrabold">
@@ -522,7 +1000,7 @@ export const MapView: React.FC<MapViewProps> = ({
             </div>
 
             {activeDispatches.length > 0 ? (
-              <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-0.5">
+              <div className="space-y-2.5 max-h-[210px] overflow-y-auto pr-0.5">
                 {activeDispatches.map((dispatch) => {
                   const isEnRouteStop =
                     dispatch.stage === 'Memadamkan' &&
@@ -567,7 +1045,7 @@ export const MapView: React.FC<MapViewProps> = ({
               </div>
             ) : (
               <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
-                Tekan <strong>Kirim TRC</strong> untuk mengerahkan Regu TRC terdekat via Dijkstra ke titik{' '}
+                Tekan <strong>Kirim Regu TRC</strong> untuk mengerahkan relawan TRC terdekat via Dijkstra ke titik{' '}
                 <strong>Kebakaran</strong> atau <strong>Asap Tinggi</strong> paling mendesak (untuk titik{' '}
                 <strong>Siaga</strong>, gunakan tombol <strong>Kirim TRC</strong> pada popup titik).
               </div>
@@ -605,40 +1083,148 @@ export const MapView: React.FC<MapViewProps> = ({
             </div>
           </div>
 
+          {/* Circular Monitoring Cycle Panel (Command Center Round-Robin Focus) */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Navigation className="w-4 h-4 text-emerald-700" /> Kursor Patroli Aktif
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <Radar className="w-4 h-4 text-emerald-700" /> Siklus Pemantauan Hotspot
+              </h3>
+            </div>
+            <div className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5 inline-block">
+              Fokus Cek Berkala (Pusat Komando)
+            </div>
             {snapshot.linkedList.currentPatrol ? (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs">
+              <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-xs space-y-1">
                 <div className="font-bold text-emerald-950">
                   {snapshot.linkedList.currentPatrol.nodeCode} — {snapshot.linkedList.currentPatrol.nodeName}
                 </div>
-                <div className="text-[11px] text-emerald-800 mt-1">
-                  Tersinkron dengan Doubly Circular Linked List ({snapshot.linkedList.size} hotspot aktif).
+                <div className="text-[11px] text-emerald-900 leading-relaxed">
+                  Rotasi cek berkala melingkar (<em>Doubly Circular Linked List</em>, {snapshot.linkedList.size}{' '}
+                  hotspot aktif) agar tidak ada titik api yang terlewat atau menyala kembali — terpisah dari pemadaman
+                  fisik paralel oleh 4 Regu TRC.
                 </div>
               </div>
             ) : (
-              <div className="text-xs text-slate-400">Belum ada hotspot aktif di siklus patroli.</div>
+              <div className="text-xs text-slate-400">
+                Belum ada hotspot aktif dalam siklus pemantauan berkala Pusat Komando.
+              </div>
             )}
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 text-[11px] text-slate-600 space-y-1.5">
-            <div className="font-bold text-slate-800 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-red-600" /> Legenda Peta
+          {/* Dynamic Map Legend */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 text-[11px] text-slate-600 space-y-2">
+            <div className="font-bold text-slate-800 flex items-center justify-between gap-1.5">
+              <span className="flex items-center gap-1.5">
+                {layerMode === 'status' ? (
+                  <Flame className="w-3.5 h-3.5 text-red-600" />
+                ) : layerMode === 'temp' ? (
+                  <Thermometer className="w-3.5 h-3.5 text-orange-600" />
+                ) : (
+                  <Wind className="w-3.5 h-3.5 text-violet-600" />
+                )}
+                Legenda Peta
+              </span>
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                {layerMode === 'status' ? 'Status' : layerMode === 'temp' ? 'Suhu' : 'Asap CO'}
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-red-600" /> Kebakaran / Suhu Kritis
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-amber-500" /> Asap Tinggi / Siaga
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-emerald-600" /> Posko / Titik Aman
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-4 border-t-2 border-dashed border-red-600" /> Ruas Jalan Terblokir
-            </div>
+
+            {layerMode === 'status' && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-4 h-4 rounded bg-emerald-700 text-white inline-flex items-center justify-center shrink-0">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <path d="M3.5 21 14 3M20.5 21 10 3M2 21h20" />
+                    </svg>
+                  </span>
+                  Posko / Basecamp TRC (4 Jalur)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-red-600 ring-2 ring-red-300 shrink-0" />
+                  Kebakaran (Kritis, berdenyut)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-amber-600 ring-2 ring-amber-200 shrink-0" />
+                  Asap Tinggi (Waspada, berdenyut)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-yellow-500 shrink-0" />
+                  Siaga
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-orange-600 ring-2 ring-orange-200 shrink-0" />
+                  Ditangani Regu TRC
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-emerald-500 shrink-0" />
+                  Titik Pantau Aman
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full border-2 border-slate-900 bg-emerald-100 shrink-0" />
+                  Fokus Cek Berkala (Siklus Pemantauan)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-4 border-t-[3px] border-blue-600 shrink-0" />
+                  Rute Pengerahan Regu TRC (Dijkstra)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-4 border-t-[3px] border-dashed border-indigo-600 shrink-0" />
+                  Sorotan Rute (Inspektor Graf)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-4 border-t-2 border-dashed border-red-600 shrink-0" />
+                  Ruas Jalur Terblokir
+                </div>
+              </div>
+            )}
+
+            {layerMode === 'temp' && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-red-600 ring-4 ring-red-200 shrink-0" />
+                  Kritis (&ge; 50°C) — aura panas luas
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-orange-500 ring-2 ring-orange-200 shrink-0" />
+                  Panas (38–49°C)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-yellow-500 shrink-0" />
+                  Hangat (32–37°C)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-emerald-500 shrink-0" />
+                  Normal (&lt; 32°C)
+                </div>
+                <div className="pt-1 border-t border-slate-100 text-[10px] text-slate-500">
+                  Radius &amp; opasitas aura semi-transparan mencerminkan intensitas suhu permukaan di sekitar titik.
+                </div>
+              </div>
+            )}
+
+            {layerMode === 'smoke' && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-violet-600 ring-4 ring-violet-200 shrink-0" />
+                  Asap Pekat (&ge; 300 ppm) — sebaran luas
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full bg-amber-600 ring-2 ring-amber-200 shrink-0" />
+                  Asap Tinggi (180–299 ppm)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-amber-400 shrink-0" />
+                  Asap Sedang (100–179 ppm)
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-sky-500 shrink-0" />
+                  Udara Bersih (&lt; 100 ppm)
+                </div>
+                <div className="pt-1 border-t border-slate-100 text-[10px] text-slate-500">
+                  Radius &amp; opasitas aura menggambarkan perkiraan konsentrasi sebaran gas asap/CO lokal.
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

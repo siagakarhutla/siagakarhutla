@@ -477,11 +477,11 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Doubly Circular Linked List — Siklus Patroli Berulang
+                Doubly Circular Linked List — Siklus Pemantauan Hotspot
               </h3>
               <p className="text-xs text-slate-500">
-                Pointer melingkar <code>tail.next = head</code> &amp; <code>head.prev = tail</code> tersinkron dengan
-                penanda kursor patroli di Peta Live.
+                Pointer melingkar <code>tail.next = head</code> &amp; <code>head.prev = tail</code> untuk fokus cek
+                berkala Pusat Komando (tersinkron dengan cincin radar di Peta Live, terpisah dari 4 Regu TRC paralel).
               </p>
             </div>
             <div className="flex gap-2">
@@ -497,7 +497,7 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
                 disabled={snapshot.linkedList.size === 0}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
               >
-                Patroli Berikutnya (next) <ArrowRight className="w-3.5 h-3.5" />
+                Cek Berikutnya (next) <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -518,7 +518,7 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
                     <div className="flex gap-1">
                       {node.isHead && <span className="px-1.5 rounded bg-slate-800 text-white text-[9px]">HEAD</span>}
                       {node.isCurrentPatrol && (
-                        <span className="px-1.5 rounded bg-emerald-700 text-white text-[9px] font-bold">PATROLI</span>
+                        <span className="px-1.5 rounded bg-emerald-700 text-white text-[9px] font-bold">FOKUS CEK</span>
                       )}
                     </div>
                   </div>

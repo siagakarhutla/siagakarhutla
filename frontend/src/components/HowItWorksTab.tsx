@@ -34,8 +34,8 @@ const STEPS = [
   },
   {
     num: '06',
-    title: 'Siklus Patroli Melingkar & Riwayat Undo/Redo',
-    desc: 'Titik api aktif masuk ke Doubly Circular Linked List untuk rotasi patroli berulang dua arah, sementara setiap perubahan status dicatat di linked-node Stack Undo/Redo.',
+    title: 'Siklus Pemantauan Hotspot Melingkar & Riwayat Undo/Redo',
+    desc: 'Titik api aktif masuk ke Doubly Circular Linked List untuk rotasi cek berkala Pusat Komando dua arah (terpisah dari pemadaman paralel 4 Regu TRC), sementara setiap perubahan status dicatat di linked-node Stack Undo/Redo.',
     icon: Layers,
   },
 ];
@@ -56,7 +56,7 @@ const BIG_O_TABLE = [
   {
     ds: '3. Doubly Circular Linked List',
     cls: 'CircularHotspotLinkedList',
-    role: 'Daftar dinamis hotspot aktif & siklus patroli berulang dua arah (next/prev).',
+    role: 'Daftar dinamis hotspot aktif & siklus pemantauan berkala Pusat Komando dua arah (next/prev).',
     complexity: 'insert, nextPatrol, prevPatrol: O(1); find/delete: O(n)',
   },
   {

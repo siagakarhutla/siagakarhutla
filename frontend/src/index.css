@@ -31,7 +31,119 @@
 }
 
 .patrol-pulse {
+  transform-origin: center;
   animation: pulseRing 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+/* Custom Leaflet DivIcon map marker styles & animations */
+.leaflet-div-icon.map-custom-icon {
+  background: transparent;
+  border: none;
+}
+
+@keyframes mapFireRipple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.65);
+    opacity: 0.85;
+  }
+  75% {
+    transform: translate(-50%, -50%) scale(1.95);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.95);
+    opacity: 0;
+  }
+}
+
+@keyframes mapAmberPulse {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(0.9);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.55);
+    opacity: 0.15;
+  }
+}
+
+@keyframes mapFlameBeat {
+  0%,
+  100% {
+    transform: scale(1) translateY(0px);
+  }
+  50% {
+    transform: scale(1.12) translateY(-0.8px);
+  }
+}
+
+@keyframes mapTrcBob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes mapTrcStrideA {
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes mapTrcStrideB {
+  0%,
+  100% {
+    transform: rotate(16deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+.map-fire-ripple {
+  animation: mapFireRipple 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+.map-fire-ripple-delay {
+  animation: mapFireRipple 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) 0.55s infinite;
+}
+
+.map-amber-pulse {
+  animation: mapAmberPulse 1.9s ease-in-out infinite;
+}
+
+.map-handled-pulse {
+  animation: mapAmberPulse 2.1s ease-in-out infinite;
+}
+
+.map-flame-beat {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: mapFlameBeat 0.7s ease-in-out infinite;
+}
+
+.map-trc-bob {
+  animation: mapTrcBob 0.48s ease-in-out infinite;
+}
+
+.map-trc-leg-a {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: mapTrcStrideA 0.48s ease-in-out infinite;
+}
+
+.map-trc-leg-b {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: mapTrcStrideB 0.48s ease-in-out infinite;
 }
 
 /* IoT Hardware Schematic animations */
