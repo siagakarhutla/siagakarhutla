@@ -29,7 +29,7 @@ const ROLE_META: Record<
     label: 'Regu TRC',
     shortLabel: 'Regu TRC',
     desc: 'Tugas penanganan lapangan dan rute terpendek dari posko',
-    email: 'responder@siagakarhutla.id',
+    email: 'trc.tretes@siagakarhutla.id',
     password: 'responder123',
   },
   reporter: {
@@ -42,7 +42,7 @@ const ROLE_META: Record<
 };
 
 const TRC_POST_ACCOUNTS = [
-  { code: 'TRT-00', label: 'Pos Tretes', email: 'responder@siagakarhutla.id' },
+  { code: 'TRT-00', label: 'Pos Tretes', email: 'trc.tretes@siagakarhutla.id' },
   { code: 'LWG-00', label: 'Pos Lawang', email: 'trc.lawang@siagakarhutla.id' },
   { code: 'SBR-00', label: 'Pos Sumberbrantas', email: 'trc.cangar@siagakarhutla.id' },
   { code: 'TMB-00', label: 'Pos Tambaksari', email: 'trc.tambaksari@siagakarhutla.id' },
@@ -120,10 +120,52 @@ export const LoginPage: React.FC = () => {
         </span>
       </header>
 
-      {/* Main Stage: Mobile shows Login Card first; Desktop shows asymmetric 7/5 composition */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 py-8 lg:py-12 grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        {/* Right on Desktop, Top on Mobile: Elevated Crisp Login Card */}
-        <div className="lg:col-span-5 lg:order-2 w-full max-w-md mx-auto">
+      {/* Main Stage: Natural top-to-bottom on Mobile; Asymmetric 7/5 side-by-side on Desktop */}
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 py-6 lg:py-12 grid lg:grid-cols-12 gap-7 lg:gap-12 items-center">
+        {/* Left on Desktop, Top on Mobile: Editorial Narrative & Sleek Metric Strip */}
+        <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
+          <div className="space-y-2.5 max-w-xl mx-auto lg:mx-0">
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.15] text-white">
+              Pantau Titik Api &amp; Arahkan Regu TRC Lebih Cepat
+            </h1>
+            <p className="text-xs sm:text-base text-pine-100/80 leading-relaxed">
+              Pemantauan kondisi suhu dan asap pada {stats.monitorNodes} titik jalur pendakian Gunung
+              Arjuno–Welirang, verifikasi laporan warga, serta penentuan rute respons dan evakuasi terpendek dari 4
+              posko resmi.
+            </p>
+          </div>
+
+          {/* Sleek Inline Metric Strip (keeps the full-bleed SVG mountain canvas breathing) */}
+          <div className="inline-grid grid-cols-4 gap-x-5 sm:gap-x-7 gap-y-2 pt-3 border-t border-white/15 text-left">
+            <div>
+              <div className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">
+                {stats.monitorNodes}
+              </div>
+              <div className="text-[11px] sm:text-xs text-pine-200/75">Titik Pantau</div>
+            </div>
+            <div>
+              <div className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">
+                {stats.trailEdges ?? 31}
+              </div>
+              <div className="text-[11px] sm:text-xs text-pine-200/75">Ruas Jalur</div>
+            </div>
+            <div>
+              <div className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-ember-200">
+                {stats.activeResponders}
+              </div>
+              <div className="text-[11px] sm:text-xs text-pine-200/75">Posko TRC</div>
+            </div>
+            <div>
+              <div className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-300">
+                {stats.activeHotspots}
+              </div>
+              <div className="text-[11px] sm:text-xs text-pine-200/75">Titik Aktif</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right on Desktop, Below Hero on Mobile: Elevated Crisp Login Card */}
+        <div className="lg:col-span-5 w-full max-w-md mx-auto">
           <div className="bg-white text-slate-900 rounded-3xl border border-white/20 shadow-2xl shadow-black/40 p-6 sm:p-7">
             <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
               {isRegister ? 'Daftar Akun Warga' : 'Masuk ke SiagaKarhutla'}
@@ -292,48 +334,6 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </>
               )}
-            </div>
-          </div>
-        </div>
-
-        {/* Left on Desktop, Below Card on Mobile: Editorial Narrative & Sleek Metric Strip */}
-        <div className="lg:col-span-7 lg:order-1 space-y-6 text-center lg:text-left">
-          <div className="space-y-3 max-w-xl mx-auto lg:mx-0">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.12] text-white">
-              Pantau Titik Api &amp; Arahkan Regu TRC Lebih Cepat
-            </h1>
-            <p className="text-sm sm:text-base text-pine-100/80 leading-relaxed">
-              Pemantauan kondisi suhu dan asap pada {stats.monitorNodes} titik jalur pendakian Gunung
-              Arjuno–Welirang, verifikasi laporan warga, serta penentuan rute respons dan evakuasi terpendek dari 4
-              posko resmi.
-            </p>
-          </div>
-
-          {/* Sleek Inline Metric Strip (keeps the full-bleed SVG mountain canvas breathing) */}
-          <div className="inline-grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 pt-2 border-t border-white/15 text-left">
-            <div>
-              <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">
-                {stats.monitorNodes}
-              </div>
-              <div className="text-xs text-pine-200/75">Titik Pantau</div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">
-                {stats.trailEdges ?? 31}
-              </div>
-              <div className="text-xs text-pine-200/75">Ruas Jalur OSM</div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-ember-200">
-                {stats.activeResponders}
-              </div>
-              <div className="text-xs text-pine-200/75">Posko Regu TRC</div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-300">
-                {stats.activeHotspots}
-              </div>
-              <div className="text-xs text-pine-200/75">Titik Api Aktif</div>
             </div>
           </div>
         </div>

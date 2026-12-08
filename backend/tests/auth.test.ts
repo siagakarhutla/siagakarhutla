@@ -117,7 +117,7 @@ describe('Auth Middleware (requireAuth & requireRole)', () => {
     const token = signToken(initialPayload);
     findUniqueMock.mockResolvedValue({
       id: 'user-cuid-1',
-      email: 'responder@siagakarhutla.id',
+      email: 'trc.tretes@siagakarhutla.id',
       name: 'Regu TRC Lawang',
       role: 'responder',
       assignedPostId: 'LWG-00',
@@ -134,7 +134,7 @@ describe('Auth Middleware (requireAuth & requireRole)', () => {
     expect(next).toHaveBeenCalledTimes(1);
     expect(req.user).toEqual({
       userId: 'user-cuid-1',
-      email: 'responder@siagakarhutla.id',
+      email: 'trc.tretes@siagakarhutla.id',
       name: 'Regu TRC Lawang',
       role: 'responder',
       assignedPostId: 'LWG-00',
