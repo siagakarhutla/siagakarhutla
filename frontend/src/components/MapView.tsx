@@ -659,7 +659,7 @@ export const MapView: React.FC<MapViewProps> = ({
                   ? 'Titik berstatus aman tidak memerlukan pengerahan Regu TRC'
                   : isNodeHandled
                     ? 'Titik ini sedang ditangani oleh Regu TRC'
-                    : 'Kerahkan Regu TRC terdekat via Dijkstra'
+                    : 'Kerahkan Regu TRC terdekat ke titik ini'
               }
               className="px-2 py-1.5 rounded bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-[11px]"
             >
@@ -683,7 +683,7 @@ export const MapView: React.FC<MapViewProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-slate-500 flex items-center gap-1 mr-1">
-            <Layers className="w-3.5 h-3.5" /> Layer:
+            <Layers className="w-3.5 h-3.5" /> Lapisan:
           </span>
           {[
             { id: 'status' as MapLayerMode, label: 'Status Hotspot' },
@@ -705,7 +705,7 @@ export const MapView: React.FC<MapViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => onDispatchTrc()}
-            title="Kerahkan Regu TRC terdekat via Dijkstra ke titik Kebakaran / Asap Tinggi paling mendesak"
+            title="Kerahkan Regu TRC terdekat ke titik Kebakaran / Asap Tinggi paling mendesak"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
           >
             <HardHat className="w-3.5 h-3.5" /> Kirim Regu TRC
@@ -782,7 +782,7 @@ export const MapView: React.FC<MapViewProps> = ({
               title="Kembalikan kamera agar menampilkan seluruh titik kawasan"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-800 border border-slate-300 shadow-md text-xs font-bold backdrop-blur-sm"
             >
-              <Maximize2 className="w-3.5 h-3.5 text-emerald-700" /> Reset View
+              <Maximize2 className="w-3.5 h-3.5 text-emerald-700" /> Atur Ulang Peta
             </button>
 
             {highlightedRoute && highlightedRoute.length >= 2 && (
@@ -1045,7 +1045,7 @@ export const MapView: React.FC<MapViewProps> = ({
               </div>
             ) : (
               <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
-                Tekan <strong>Kirim Regu TRC</strong> untuk mengerahkan relawan TRC terdekat via Dijkstra ke titik{' '}
+                Tekan <strong>Kirim Regu TRC</strong> untuk mengerahkan Regu TRC terdekat ke titik{' '}
                 <strong>Kebakaran</strong> atau <strong>Asap Tinggi</strong> paling mendesak (untuk titik{' '}
                 <strong>Siaga</strong>, gunakan tombol <strong>Kirim TRC</strong> pada popup titik).
               </div>
@@ -1099,9 +1099,8 @@ export const MapView: React.FC<MapViewProps> = ({
                   {snapshot.linkedList.currentPatrol.nodeCode} — {snapshot.linkedList.currentPatrol.nodeName}
                 </div>
                 <div className="text-[11px] text-emerald-900 leading-relaxed">
-                  Rotasi cek berkala melingkar (<em>Doubly Circular Linked List</em>, {snapshot.linkedList.size}{' '}
-                  hotspot aktif) agar tidak ada titik api yang terlewat atau menyala kembali — terpisah dari pemadaman
-                  fisik paralel oleh 4 Regu TRC.
+                  Rotasi cek berkala bergiliran ({snapshot.linkedList.size} titik aktif) agar tidak ada titik api yang
+                  terlewat atau menyala kembali — terpisah dari pemadaman paralel oleh 4 Regu TRC.
                 </div>
               </div>
             ) : (
@@ -1137,7 +1136,7 @@ export const MapView: React.FC<MapViewProps> = ({
                       <path d="M3.5 21 14 3M20.5 21 10 3M2 21h20" />
                     </svg>
                   </span>
-                  Posko / Basecamp TRC (4 Jalur)
+                  Posko Regu TRC (4 Jalur)
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="w-3.5 h-3.5 rounded-full bg-red-600 ring-2 ring-red-300 shrink-0" />
@@ -1165,7 +1164,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="w-4 border-t-[3px] border-blue-600 shrink-0" />
-                  Rute Pengerahan Regu TRC (Dijkstra)
+                  Rute Pengerahan Regu TRC
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="w-4 border-t-[3px] border-dashed border-indigo-600 shrink-0" />

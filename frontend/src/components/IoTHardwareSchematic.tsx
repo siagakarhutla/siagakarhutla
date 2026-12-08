@@ -77,7 +77,7 @@ export const IOT_COMPONENT_SPECS: Record<IoTComponentKey, IoTComponentSpec> = {
     title: 'Modul LoRa SX1278 / Ra-02 433 MHz + Antena SMA',
     roleBadge: 'Transmisi Jarak Jauh',
     pins: 'MOSI → D23 | MISO → D19 | SCK → D18 | NSS → D5 | RST → D15 | VCC → 3.3V',
-    desc: 'Menghubungkan node lereng gunung ke LoRa Gateway di Pos Pendakian melalui bus VSPI ESP32 pada frekuensi 433 MHz tanpa bergantung pada sinyal Wi-Fi/seluler.',
+    desc: 'Dirancang untuk menghubungkan titik lereng gunung ke LoRa Gateway di Pos Pendakian melalui bus VSPI ESP32 pada frekuensi 433 MHz tanpa bergantung pada sinyal Wi-Fi/seluler.',
     connections: [
       { from: 'LoRa MOSI', to: 'ESP32 D23', signal: 'SPI MOSI', colorClass: 'bg-violet-100 text-violet-800 border-violet-300' },
       { from: 'LoRa MISO', to: 'ESP32 D19', signal: 'SPI MISO', colorClass: 'bg-indigo-100 text-indigo-800 border-indigo-300' },
@@ -91,7 +91,7 @@ export const IOT_COMPONENT_SPECS: Record<IoTComponentKey, IoTComponentSpec> = {
     title: 'OLED SSD1306 0.96" (Display Telemetri I2C)',
     roleBadge: 'Display Lokal',
     pins: 'SCL → ESP32 D22 | SDA → ESP32 D21 | VCC → Rel +3.3V | GND → Rel GND',
-    desc: 'Menampilkan pembacaan suhu, asap/CO, kelembapan udara, kelembapan tanah, dan status darurat secara langsung di boks sensor lapangan melalui bus I2C.',
+    desc: 'Menampilkan simulasi pembacaan suhu, asap/CO, kelembapan udara, kelembapan tanah, dan status darurat secara langsung pada boks perangkat melalui bus I2C.',
     connections: [
       { from: 'OLED SCL', to: 'ESP32 D22 (I2C SCL)', signal: 'I2C Clock', colorClass: 'bg-teal-100 text-teal-800 border-teal-300' },
       { from: 'OLED SDA', to: 'ESP32 D21 (I2C SDA)', signal: 'I2C Data', colorClass: 'bg-cyan-100 text-cyan-800 border-cyan-300' },
@@ -103,7 +103,7 @@ export const IOT_COMPONENT_SPECS: Record<IoTComponentKey, IoTComponentSpec> = {
     title: 'Active Piezo Buzzer (Alarm Darurat Lapangan)',
     roleBadge: 'Alarm Lokal',
     pins: 'Pin (+) → ESP32 D25 (GPIO25) | Pin (-) → Rel GND',
-    desc: 'Mengeluarkan bunyi sirine lokal otomatis saat ESP32 mendeteksi kondisi kebakaran (suhu ≥ 50°C atau asap ≥ 350 ppm) sebagai peringatan bagi pendaki/petugas sekitar.',
+    desc: 'Mensimulasikan bunyi sirine lokal otomatis saat ESP32 mendeteksi kondisi kebakaran (suhu ≥ 50°C atau asap ≥ 350 ppm) sebagai peringatan bagi pendaki dan Regu TRC sekitar.',
     connections: [
       { from: 'Buzzer (+)', to: 'ESP32 D25 (GPIO25)', signal: 'Digital OUT', colorClass: 'bg-orange-100 text-orange-800 border-orange-300' },
       { from: 'Buzzer (-)', to: 'Rel GND', signal: 'Ground', colorClass: 'bg-slate-200 text-slate-800 border-slate-400' },
@@ -113,7 +113,7 @@ export const IOT_COMPONENT_SPECS: Record<IoTComponentKey, IoTComponentSpec> = {
     title: 'Panel Surya 5V + TP4056 + Baterai Li-Ion 18650 (Boost 5V)',
     roleBadge: 'Catu Daya Off-Grid',
     pins: 'Solar 5V → TP4056 → 18650 (3.7V) → Boost 5V → Rel +5V & ESP32 VIN',
-    desc: 'Menyuplai daya mandiri di lereng Gunung Arjuno–Welirang tanpa jaringan PLN. Rel +5V memasok VIN ESP32 dan heater MQ-2/7, sedangkan regulator 3.3V ESP32 menyuplai Rel +3.3V.',
+    desc: 'Dirancang untuk menyuplai daya mandiri di lereng Gunung Arjuno–Welirang tanpa jaringan PLN. Rel +5V memasok VIN ESP32 dan heater MQ-2/7, sedangkan regulator 3.3V ESP32 menyuplai Rel +3.3V.',
     connections: [
       { from: 'Boost OUT+', to: 'Rel +5V → ESP32 VIN', signal: 'Bus +5V', colorClass: 'bg-red-100 text-red-800 border-red-300' },
       { from: 'Boost OUT-', to: 'Rel GND → ESP32 GND', signal: 'Bus GND', colorClass: 'bg-slate-200 text-slate-800 border-slate-400' },
@@ -916,7 +916,7 @@ export const IoTHardwareSchematic: React.FC<IoTHardwareSchematicProps> = ({
            ============================================================ */}
         <g className="cursor-pointer" onClick={() => onSelectComp('buzzer')}>
           <text x="24" y="262" fill="#fdba74" fontSize="10" fontWeight="bold">
-            Piezo Buzzer ({isAlarm ? 'ALARM!' : 'STANDBY'})
+            Piezo Buzzer ({isAlarm ? 'ALARM!' : 'SIAGA'})
           </text>
           {/* Metallic legs */}
           <line x1="112" y1="286" x2="146" y2="286" stroke="#cbd5e1" strokeWidth="2.5" />

@@ -134,7 +134,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
       await onRefresh();
       setFeedback({
         type: 'success',
-        message: `Paket telemetri JSON berhasil dikirim untuk ${selectedNodeCode} dan tersinkron ke Peta Live.`,
+        message: `Paket telemetri simulasi berhasil dikirim untuk ${selectedNodeCode} dan tersinkron ke Peta Taktis.`,
       });
     } catch (err) {
       setFeedback({
@@ -197,7 +197,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
         await onRefresh();
         setFeedback({
           type: 'success',
-          message: `Tim TRC berhasil memadamkan titik api dan mendinginkan lahan pada ${selectedNodeCode}.`,
+          message: `Regu TRC berhasil memadamkan titik api dan mendinginkan lahan pada ${selectedNodeCode}.`,
         });
       } catch (err) {
         setFeedback({
@@ -298,7 +298,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
         {/* Live JSON Telemetry Packet Preview */}
         <div className="rounded-xl bg-slate-900 text-emerald-300 p-3.5 font-mono text-[11px] overflow-x-auto">
           <div className="text-slate-400 mb-1 flex items-center gap-1.5">
-            <Radio className="w-3.5 h-3.5 text-emerald-400" /> Preview Paket JSON Telemetri (LoRa → Gateway Posko):
+            <Radio className="w-3.5 h-3.5 text-emerald-400" /> Pratinjau Paket JSON Telemetri (Simulasi LoRa → Gateway Posko):
           </div>
           <pre>
             {JSON.stringify(
@@ -455,7 +455,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
           <div>
             <div className="flex justify-between text-xs font-semibold mb-1">
               <span className="flex items-center gap-1.5 text-emerald-700">
-                <Sprout className="w-3.5 h-3.5" /> Kelembapan Tanah (Soil Sensor)
+                <Sprout className="w-3.5 h-3.5" /> Kelembapan Tanah (Sensor Tanah)
               </span>
               <span className="font-mono">{soilMoisturePct}%</span>
             </div>

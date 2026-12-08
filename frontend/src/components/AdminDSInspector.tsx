@@ -513,8 +513,8 @@ export const AdminDSInspector: React.FC<AdminDSInspectorProps> = ({
               </div>
               <p className="text-xs text-slate-500 max-w-xl mx-auto leading-relaxed">
                 <strong>CircularHotspotLinkedList</strong> hanya menyimpan titik berstatus <code>aktif</code> atau{' '}
-                <code>dipadamkan</code>. Saat seluruh titik aman, rantai melingkar otomatis kosong. Picu sensor pada{' '}
-                <strong>Tab 1 (Peta Live View)</strong> atau verifikasi laporan masuk di <strong>Queue</strong> untuk
+                <code>dipadamkan</code>. Saat seluruh titik aman, rantai melingkar otomatis kosong. Picu simulasi sensor pada{' '}
+                <strong>menu Peta Taktis</strong> atau verifikasi laporan masuk di <strong>Queue</strong> untuk
                 menambahkan node baru.
               </p>
               {snapshot.queue.metrics.currentLength > 0 && (

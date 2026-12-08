@@ -97,7 +97,9 @@ export const DsBenchmarkPanel: React.FC = () => {
           <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
             <Gauge className="w-4 h-4" /> Pengujian Empiris Artikel Ilmiah (JIKI Sinta 2)
           </div>
-          <h3 className="text-base font-extrabold">Benchmark Beban 6 Struktur Data Murni (`performance.now()`)</h3>
+          <h3 className="text-base font-extrabold">
+            Benchmark Beban 6 Struktur Data Murni (<code className="font-mono text-emerald-300">performance.now()</code>)
+          </h3>
           <p className="text-xs text-pine-100/80 max-w-2xl">
             Mengukur waktu eksekusi ke-6 kelas ADT pada skala <span className="font-mono font-bold">N = 50, 200, 1000</span>{' '}
             di lingkungan terisolasi tanpa memengaruhi data operasional SQLite.

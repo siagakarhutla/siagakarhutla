@@ -304,7 +304,7 @@ export const ReporterDashboard: React.FC = () => {
                   realtimeConnected ? 'bg-pine-600 animate-pulse' : 'bg-amber-400'
                 }`}
               />
-              {realtimeConnected ? 'Live' : 'Menyambungkan'}
+              {realtimeConnected ? 'Terhubung' : 'Menyambungkan'}
             </span>
             <div className="text-right hidden md:block">
               <div className="text-xs font-bold text-slate-900">{user?.name}</div>
@@ -362,7 +362,7 @@ export const ReporterDashboard: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-extrabold text-slate-900">Status 4 Pintu Jalur Pendakian</h2>
-              <p className="text-xs text-slate-500">Klik jalur untuk menyaring ringkasan kondisi sensor di bawah.</p>
+              <p className="text-xs text-slate-500">Klik jalur untuk menyaring ringkasan simulasi kondisi di bawah.</p>
             </div>
             {blockedEdgesCount > 0 && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-bold">

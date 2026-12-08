@@ -151,7 +151,7 @@ export const ResponderDashboard: React.FC = () => {
                   realtimeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                 }`}
               />
-              {realtimeConnected ? 'Live' : 'Menyambungkan'}
+              {realtimeConnected ? 'Terhubung' : 'Menyambungkan'}
             </span>
             <div className="text-right hidden sm:block">
               <div className="text-xs font-bold text-white">{user?.name}</div>
@@ -194,7 +194,7 @@ export const ResponderDashboard: React.FC = () => {
             <div className="mt-1 text-3xl font-extrabold text-slate-900 font-mono tabular-nums">
               {completedToday} <span className="text-sm font-semibold text-slate-500 font-sans">Titik</span>
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Capaian harian Regu TRC</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Titik api berstatus padam</div>
           </div>
 
           <div className="rounded-2xl bg-white border border-canvas-line p-4 shadow-sm">
@@ -299,7 +299,7 @@ export const ResponderDashboard: React.FC = () => {
                       className="inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-colors"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      Sudah Dipadamkan / Tangani
+                      Tandai Sudah Padam
                     </button>
                   </div>
                 </div>
@@ -370,7 +370,7 @@ export const ResponderDashboard: React.FC = () => {
                   Optimasi Rute: {originPost} → {routeModal.target.node.code} ({routeModal.target.node.name})
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Perbandingan Dijkstra (Min-Heap), BFS (Hop Tersedikit), dan DFS (Alternatif) • Ruas terblokir:{' '}
+                  Perbandingan rute terpendek, ruas tersedikit, dan jalur alternatif • Ruas terblokir:{' '}
                   {routeModal.data.blockedEdgeCount}
                 </p>
               </div>

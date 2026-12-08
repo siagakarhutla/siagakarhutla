@@ -43,15 +43,16 @@ Seluruh struktur data dibangun sebagai *Abstract Data Type* (ADT) eksplisit di m
 
 ## Fitur Utama Multi-Peran
 
-1. **Halaman Login Split-Screen:** Ringkasan statistik sistem secara langsung di panel kiri, pemilih 3 peran interaktif + tombol "Isi akun demo untuk peran ini" di panel kanan.
-2. **Warga / Pelapor (`reporter`):** Gauge kondisi wilayah, formulir pelaporan hotspot baru, banner status laporan aktif, kalender riwayat kejadian bulanan, dan daftar riwayat penanganan TRC.
-3. **Tim Reaksi Cepat (`responder`):** Antarmuka ringkas beraksen oranye/amber, kinerja harian, kartu tugas bernomor dengan perbandingan rute Dijkstra/BFS/DFS, tombol cepat Sudah Dipadamkan, dan rotasi patroli.
-4. **Admin / Pusat Komando (`admin`):** Ringkasan KPI & antrean laporan FIFO + Command Center 5 Tab dengan *two-way live sync*:
-   - **Tab 1 – Peta Live View:** Layer Status/Suhu/Asap dengan aura dinamis & legenda adaptif, auto-simulasi, animasi relawan Regu TRC berjalan kaki + semprotan air/uap, ikon khusus Posko, penanda fokus Siklus Pemantauan Hotspot, uji sensor cepat di popup, dan tombol Undo cepat.
-   - **Tab 2 – Perangkat & Simulasi:** Skematik interaktif virtual ESP32 + DHT22 + MQ-2/MQ-7 + Capacitive Soil Moisture v1.2 + LoRa SX1278, diorama lahan interaktif, preset skenario 1-klik, dan 4 slider real-time.
-   - **Tab 3 – Titik Pantau / Posko:** Grid 30 node yang dapat dicari dan disaring.
-   - **Tab 4 – Inspektor Struktur Data:** *Summary pill bar* + panel uji interaktif seluruh 6 struktur data lengkap dengan `stepCount`, `executionTimeMs` (`performance.now()`), dan kanvas graf klik-blokade.
-   - **Tab 5 – Cara Kerja:** Alur 6 langkah sistem dan tabel pemetaan kompleksitas Big-O.
+1. **Halaman Login Panggung Penuh (*Full-Bleed*):** Latar SVG pegunungan Arjuno–Welirang dengan ringkasan statistik sistem, pemilih 3 peran interaktif, pemilih cepat 4 posko Regu TRC, dan tombol pengisi akun demo.
+2. **Warga / Pendaki (`reporter`):** Status 4 pintu jalur resmi, ringkasan simulasi telemetri kontekstual, Peta Situasi & Pencari Jalur Evakuasi terdekat, formulir pelaporan titik api (dengan sunting/batal laporan menunggu), serta riwayat penanganan Regu TRC.
+3. **Regu TRC (`responder`):** Antarmuka ringkas beraksen arang gelap dan jingga-bara, identitas 4 posko (`TRT-00`, `LWG-00`, `SBR-00`, `TMB-00`), kinerja harian, kartu tugas bernomor dengan perbandingan rute, tombol penanda padam, dan rotasi cek berkala.
+4. **Admin / Posko Komando (`admin`):** Navigasi sidebar lipat dengan 6 menu terpadu serta kontrol simulasi otomatis dan *Undo* cepat di bilah atas:
+   - **Peta Taktis:** Lapisan Status/Suhu/Asap dengan aura dinamis & legenda adaptif, simulasi otomatis, animasi personel Regu TRC berjalan kaki + semprotan air/uap, ikon khusus 4 Posko, penanda fokus Siklus Pemantauan Hotspot, dan uji simulasi sensor cepat di popup.
+   - **Verifikasi & KPI:** Ringkasan KPI kawasan, panel antrean laporan terbelah dengan rekomendasi Regu TRC terdekat otomatis, tabel daftar insiden aktif (sunting/hapus), dan unduh rekap CSV.
+   - **Direktori Posko & Titik:** Grid 30 titik pantau dan posko yang dapat dicari dan disaring.
+   - **Node Sensor & Diorama:** Skematik virtual ESP32 + DHT22 + MQ-2/MQ-7 + Capacitive Soil Moisture v1.2 + LoRa SX1278, diorama lahan interaktif, preset skenario 1-klik, dan 4 penggeser simulasi.
+   - **Lab Struktur Data:** Bilah ringkasan + panel uji interaktif seluruh 6 struktur data (*two-way live sync*) lengkap dengan `stepCount`, `executionTimeMs` (`performance.now()`), kanvas graf klik-blokade, serta tab **Benchmark & Ekspor CSV/JSON** (`N = 50, 200, 1000`).
+   - **Arsitektur & Cara Kerja:** Alur 6 langkah sistem dan tabel pemetaan kompleksitas Big-O.
 
 ---
 
@@ -97,7 +98,7 @@ Pada mode produksi, backend melayani API `/api/*` sekaligus berkas statis `front
 | Enqueue 3 laporan → Dequeue berurutan | Queue (`queue.test.ts`) | Laporan pertama masuk dilayani pertama (`FRONT → REAR`) dengan metrik dan log terminal tercatat. |
 | Rotasi patroli 3 hotspot aktif + hapus HEAD | Linked List (`linkedList.test.ts`) | `nextPatrol()` & `prevPatrol()` berputar mulus kembali ke HEAD/TAIL tanpa error pointer. |
 | Agregasi Provinsi & pencarian `Puncak Arjuno` | Tree & Rekursif (`treeRecursive.test.ts`) | Total hotspot teragregasi dari daun ke akar (4 level) dan jalur DFS mencatat *backtracking* cabang. |
-| Rute `TRT-00 → PNC-ARJ` normal vs blokir `PNC-01 ↔ PNC-02` | Graph & Min-Heap (`graph.test.ts`) | Rute normal `10.61 km` (5 ruas) otomatis dialihkan ke `13.56 km` (7 ruas) melewati `PNC-K1 → SBR-04 → PNC-K2`. |
+| Rute `TRT-00 → PNC-ARJ` normal vs blokir `PNC-01 ↔ PNC-02` | Graph & Min-Heap (`graph.test.ts`) | Rute normal `11.99 km` (6 ruas) otomatis dialihkan ke `15.59 km` (8 ruas) melewati `PNC-K1 → SBR-04 → PNC-K2 → PNC-J1`. |
 
 ---
 

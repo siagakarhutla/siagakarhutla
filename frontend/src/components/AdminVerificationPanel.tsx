@@ -135,7 +135,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
           );
           if (rec.found && rec.selectedResponder && rec.route) {
             responderId = rec.selectedResponder.id;
-            autoNote = ` → ${rec.selectedResponder.name} (${rec.route.totalDistanceKm} km via Dijkstra)`;
+            autoNote = ` → ${rec.selectedResponder.name} (${rec.route.totalDistanceKm} km)`;
           }
         } catch {
           // fallback below
@@ -184,7 +184,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
     setBusy(true);
     try {
       await apiRequest(`/reports/${reportId}/cancel`, { method: 'DELETE' });
-      setFeedback('Laporan menunggu dibatalkan dan dihapus dari antrean FIFO.');
+      setFeedback('Laporan menunggu berhasil dibatalkan dan dihapus dari antrean.');
       await onRefresh();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Gagal membatalkan laporan.');
@@ -207,7 +207,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
           description: editDraft.description,
         }),
       });
-      setFeedback(`Insiden ${editDraft.nodeCode} berhasil diperbarui (tersimpan di SQLite & Stack Undo).`);
+      setFeedback(`Data insiden ${editDraft.nodeCode} berhasil diperbarui.`);
       setEditDraft(null);
       await onRefresh();
     } catch (err) {
@@ -222,7 +222,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
     setBusy(true);
     try {
       await apiRequest(`/hotspots/${id}`, { method: 'DELETE' });
-      setFeedback(`Catatan insiden ${nodeCode} dihapus dari database & Circular Linked List.`);
+      setFeedback(`Catatan insiden ${nodeCode} berhasil dihapus.`);
       await onRefresh();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Gagal menghapus insiden.');
@@ -383,7 +383,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         {idx === 0 ? (
                           <span className="px-1.5 py-0.5 rounded bg-ember-600 text-white text-[10px] font-extrabold shrink-0">
-                            FRONT
+                            TERDEPAN
                           </span>
                         ) : (
                           <span className="text-[11px] font-mono text-slate-400 font-bold shrink-0">#{idx + 1}</span>
@@ -423,7 +423,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-pine-700 hover:bg-pine-800 disabled:opacity-40 text-white text-xs font-bold transition-colors"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Dequeue &amp; Tugaskan Antrean Terdepan (FRONT)
+              Verifikasi &amp; Tugaskan Laporan Terdepan
             </button>
           </div>
         </div>
@@ -435,8 +435,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
               <AlertTriangle className="w-8 h-8 text-slate-300 mx-auto" />
               <div className="text-sm font-bold text-slate-700">Tidak ada laporan menunggu yang dipilih</div>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Laporan baru dari peran Warga/Pelapor atau uji Enqueue di Lab Struktur Data akan otomatis muncul di
-                panel antrean sebelah kiri.
+                Laporan baru dari Warga atau simulasi pengujian akan otomatis muncul di daftar antrean sebelah kiri.
               </p>
             </div>
           ) : (
@@ -502,10 +501,10 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
                   <div className="flex items-center gap-2 text-pine-900">
                     <RouteIcon className="w-4 h-4 text-pine-700 shrink-0" />
                     {dijkstraLoading ? (
-                      <span>Menghitung posko Regu TRC terdekat (Dijkstra)...</span>
+                      <span>Menghitung posko Regu TRC terdekat...</span>
                     ) : dijkstraRec?.found && dijkstraRec.selectedResponder && dijkstraRec.route ? (
                       <span>
-                        Rekomendasi Terdekat (Dijkstra):{' '}
+                        Rekomendasi Regu Terdekat:{' '}
                         <strong>{dijkstraRec.selectedResponder.name}</strong>{' '}
                         <span className="font-mono text-pine-700 font-bold">
                           ({dijkstraRec.route.totalDistanceKm} km • {dijkstraRec.route.hopCount} ruas)
@@ -603,7 +602,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
                 <th className="text-left px-4 py-2.5 font-bold">Keparahan</th>
                 <th className="text-left px-4 py-2.5 font-bold">Telemetri</th>
                 <th className="text-left px-4 py-2.5 font-bold">Regu TRC</th>
-                <th className="text-right px-4 py-2.5 font-bold">Aksi CRUD</th>
+                <th className="text-right px-4 py-2.5 font-bold">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-canvas-line">
