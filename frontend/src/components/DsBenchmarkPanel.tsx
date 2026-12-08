@@ -95,7 +95,7 @@ export const DsBenchmarkPanel: React.FC = () => {
       <div className="rounded-2xl bg-pine-950 text-white p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-pine-800">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-            <Gauge className="w-4 h-4" /> Pengujian Empiris Artikel Ilmiah (JIKI Sinta 2)
+            <Gauge className="w-4 h-4" /> Pengujian Empiris Artikel Ilmiah
           </div>
           <h3 className="text-base font-extrabold">
             Benchmark Beban 6 Struktur Data Murni (<code className="font-mono text-emerald-300">performance.now()</code>)

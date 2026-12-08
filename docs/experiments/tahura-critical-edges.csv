@@ -1,0 +1,32 @@
+edgePair,fromName,toName,distanceKm,roadCondition,disconnectedTargets,disconnectedNodeCodes,reassignedTargets,affectedTargets,avgDetourKm,maxDetourKm,isCutEdge
+PNC-K1 <-> PNC-WLR,Puncak Kembar 1,Puncak Welirang,2.08,Jalur kawah berbatu & akses puncak,1,PNC-WLR,0,0,0,0,true
+TMB-00 <-> TMB-01,Pos Pendakian Tambaksari,Pos 1 Guo Onto Boego,1.74,Jalan makadam / setapak,0,,9,9,6.41,13.44,false
+TMB-01 <-> TMB-02,Pos 1 Guo Onto Boego,Pos 2 Tampuono,1.85,Setapak hutan,0,,8,8,5.53,9.74,false
+SBR-00 <-> SBR-01,Pos Pendakian Sumberbrantas,Pos 1 Sumberbrantas,4.78,Jalan ladang & hutan,0,,7,7,4.16,9.83,false
+TMB-02 <-> TMB-03,Pos 2 Tampuono,Pos 3 Eyang Sakri,0.23,Setapak landai,0,,7,7,4.93,9.28,false
+TMB-03 <-> TMB-04,Pos 3 Eyang Sakri,Pos 4 Eyang Semar,1.02,Setapak hutan menanjak,0,,6,6,4.2,7.24,false
+SBR-01 <-> SBR-02,Pos 1 Sumberbrantas,Pos 2 Sumberbrantas,1.59,Setapak hutan menanjak,0,,6,6,3.22,6.65,false
+TRT-00 <-> TRT-01,Pos Pendakian Tretes,Pos 1 Pet Bocor,0.93,Jalan berbatu awal,0,,5,5,7.03,17.53,false
+LWG-00 <-> LWG-01,Pos Pendakian Lawang,Pos 1 Wonosari,1.05,Jalan tanah perkebunan,0,,5,5,7.42,14.82,false
+TMB-04 <-> TMB-05,Pos 4 Eyang Semar,Pos 5 Makhutoromo,0.31,Setapak hutan,0,,5,5,3.6,6.62,false
+SBR-02 <-> SBR-03,Pos 2 Sumberbrantas,Pos 3 Sumberbrantas,1,Setapak punggungan,0,,5,5,2.53,4.65,false
+TRT-01 <-> TRT-02,Pos 1 Pet Bocor,Pos 2 Kopkopan,3.25,Jalur makadam menanjak,0,,4,4,4.4,11.03,false
+LWG-01 <-> LWG-02,Pos 1 Wonosari,Pos 2 Lincing,3.22,Setapak hutan menanjak,0,,4,4,5.56,8.38,false
+TMB-05 <-> TMB-06,Pos 5 Makhutoromo,Pos 6 Candi Sepilar,0.14,Setapak hutan,0,,4,4,2.84,6.34,false
+SBR-03 <-> SBR-04,Pos 3 Sumberbrantas,Camp Lembah Lengkean,1.18,Setapak lembah,0,,4,4,2,2.29,false
+TMB-06 <-> TMB-07,Pos 6 Candi Sepilar,Pos 7 Jawa Dipa,0.78,Setapak menanjak,0,,3,3,1.67,4.78,false
+TRT-02 <-> PNC-01,Pos 2 Kopkopan,Pos 3 Camp Pondokan,3.83,Jalur makadam curam,0,,3,3,2.19,3.37,false
+PNC-01 <-> PNC-02,Pos 3 Camp Pondokan,Camp 2 Lembah Kijang,1.05,Jalur datar lembah,0,,2,2,1.6,2.84,false
+SBR-04 <-> PNC-K1,Camp Lembah Lengkean,Puncak Kembar 1,0.29,Setapak lereng Kembar 1,0,,2,2,1.71,1.71,false
+TMB-07 <-> PNC-J2,Pos 7 Jawa Dipa,Simpang Lawang–Tambaksari,2.33,Jalur punggungan terjal,0,,2,2,0.12,0.12,false
+SBR-04 <-> PNC-K2,Camp Lembah Lengkean,Puncak Kembar 2,0.64,Setapak lereng Kembar 2,0,,1,1,3.53,3.53,false
+PNC-J2 <-> PNC-ARJ,Simpang Lawang–Tambaksari,Puncak Arjuno,0.57,Jalur akhir puncak Arjuno,0,,1,1,3.02,3.02,false
+LWG-04 <-> LWG-05,Pos 3 Mahapena,Pos 4 Gombes,1.47,Setapak hutan pegunungan,0,,1,1,2.22,2.22,false
+PNC-02 <-> PNC-J1,Camp 2 Lembah Kijang,Simpang Punggungan Arjuno–Kembar 2,1.24,Jalur punggungan Lembah Kijang,0,,1,1,0.36,0.36,false
+LWG-02 <-> LWG-03,Pos 2 Lincing,Sabana,0.99,Setapak sabana terbuka,0,,0,1,1.34,1.34,false
+LWG-02 <-> LWG-04,Pos 2 Lincing,Pos 3 Mahapena,1.61,Jalur alternatif timur (bypass Sabana),0,,0,2,0.1,0.1,false
+LWG-03 <-> LWG-04,Sabana,Pos 3 Mahapena,0.72,Setapak sabana–hutan,0,,0,0,0,0,false
+LWG-05 <-> PNC-J2,Pos 4 Gombes,Simpang Lawang–Tambaksari,1.17,Setapak punggungan Lawang,0,,0,0,0,0,false
+PNC-01 <-> PNC-K1,Pos 3 Camp Pondokan,Puncak Kembar 1,2.54,Jalur punggungan batu,0,,0,0,0,0,false
+PNC-K2 <-> PNC-J1,Puncak Kembar 2,Simpang Punggungan Arjuno–Kembar 2,2.42,Jalur lintas punggungan Kembar 2,0,,0,0,0,0,false
+PNC-J1 <-> PNC-ARJ,Simpang Punggungan Arjuno–Kembar 2,Puncak Arjuno,1.69,Jalur puncak berbatu,0,,0,0,0,0,false
