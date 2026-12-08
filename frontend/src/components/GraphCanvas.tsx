@@ -239,7 +239,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
         <div className="text-[11px] text-slate-300 mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
           <span className="flex items-center gap-1.5">
             <AlertOctagon className="w-3.5 h-3.5 text-red-400" />
-            <strong>Klik garis ruas jalan</strong> untuk simulasi blokade • <strong>Scroll</strong> untuk zoom • <strong>Drag</strong> untuk geser.
+            <strong>Klik garis ruas jalan</strong> untuk simulasi blokade • <strong>Gulir</strong> untuk perbesar/perkecil • <strong>Seret</strong> untuk geser.
           </span>
           <div className="flex items-center gap-2">
             <div className="inline-flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg px-1.5 py-0.5">

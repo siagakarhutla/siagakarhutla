@@ -29,7 +29,10 @@ Dokumen ini menjadi acuan resmi integrasi antara Backend (`Express + Prisma SQLi
 
 **Akun Demo Bawaan (`seed.ts`):**
 - Admin: `admin@siagakarhutla.id` / `admin123`
-- Tim Reaksi Cepat (Pos Tretes): `trc.tretes@siagakarhutla.id` / `responder123`
+- Regu TRC (Pos Tretes): `trc.tretes@siagakarhutla.id` / `responder123`
+- Regu TRC (Pos Lawang): `trc.lawang@siagakarhutla.id` / `responder123`
+- Regu TRC (Pos Sumberbrantas): `trc.cangar@siagakarhutla.id` / `responder123`
+- Regu TRC (Pos Tambaksari): `trc.tambaksari@siagakarhutla.id` / `responder123`
 - Warga / Pelapor: `reporter@siagakarhutla.id` / `reporter123`
 
 ---
@@ -46,7 +49,7 @@ Seluruh operasi antrean menggunakan kelas murni `ReportQueue` (*singly linked-no
 | `POST` | `/api/reports/:id/verify` | Admin, Responder | `{ assignedResponderId? }` | Memverifikasi laporan tertentu dan menugaskan regu TRC. |
 | `DELETE` | `/api/reports/:id/cancel` | Admin | — | Membatalkan laporan berstatus `menunggu` dan mencatat metrik pembatalan. |
 | `GET` | `/api/reports/my` | Login | — | Riwayat laporan pribadi milik pengguna yang sedang login. |
-| `GET` | `/api/reports/history` | Login | — | Riwayat kejadian dan log penanganan petugas TRC (untuk kalender warga). |
+| `GET` | `/api/reports/history` | Login | — | Riwayat kejadian dan log penanganan Regu TRC (untuk Portal Warga). |
 
 ---
 
@@ -93,7 +96,7 @@ Menggunakan kelas `RouteGraph` (*Adjacency List*) dan `MinPriorityQueue` (*Binar
 
 | Method | Endpoint | Akses | Body / Parameter | Deskripsi |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/admin-ds/snapshot` | Login | — | Snapshot sinkronisasi dua arah lengkap untuk Command Center 5 Tab (Peta + seluruh 6 struktur data). |
+| `GET` | `/api/admin-ds/snapshot` | Login | — | Snapshot sinkronisasi dua arah lengkap untuk Posko Komando Admin (6 menu + seluruh 6 struktur data). |
 | `POST` | `/api/admin-ds/stack/undo` | Admin | — | Operasi `pop()` pada `undoStack` (DB-first revert status, keparahan, dan 4 metrik sensor hotspot) lalu memindahkan aksi ke `redoStack`. |
 | `POST` | `/api/admin-ds/stack/redo` | Admin | — | Operasi `redo()` dari `redoStack` kembali ke `undoStack` (DB-first menerapkan ulang status, keparahan, dan 4 metrik sensor). |
 | `POST` | `/api/admin-ds/stack/clear` | Admin | — | Mengosongkan isi `undoStack` dan `redoStack` di memori. |

@@ -120,7 +120,7 @@ export const TerrainSimulationDiorama: React.FC<TerrainSimulationDioramaProps> =
         viewBox="0 0 560 245"
         className="w-full h-auto block select-none"
         role="img"
-        aria-label="Animasi visualisasi kondisi lahan, kabut asap, kelembapan, api, dan pemadaman Tim TRC"
+        aria-label="Animasi visualisasi kondisi lahan, kabut asap, kelembapan, api, dan pemadaman Regu TRC"
       >
         <defs>
           <linearGradient id="simSky" x1="0" y1="0" x2="0" y2="1">
@@ -442,7 +442,7 @@ export const TerrainSimulationDiorama: React.FC<TerrainSimulationDioramaProps> =
               {/* Label tag above responder */}
               <rect x="-24" y="92" width="52" height="14" rx="4" fill="#0f172a" opacity="0.85" />
               <text x="2" y="102" textAnchor="middle" fill="#fde047" fontSize="8.5" fontWeight="bold">
-                TIM TRC
+                REGU TRC
               </text>
             </g>
           </g>

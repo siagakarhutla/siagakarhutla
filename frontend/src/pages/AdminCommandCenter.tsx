@@ -326,7 +326,7 @@ export const AdminCommandCenter: React.FC = () => {
 
       inFlightTargetsRef.current.add(targetNode.id);
       if (!isAutoDispatch) {
-        setBusyMsg(`Menghitung posko Regu TRC terdekat via Dijkstra ke ${targetNode.code}...`);
+        setBusyMsg(`Menghitung posko Regu TRC terdekat ke ${targetNode.code}...`);
       }
 
       try {
@@ -395,7 +395,7 @@ export const AdminCommandCenter: React.FC = () => {
         activeDispatchesRef.current = updatedDispatches;
         setActiveDispatches(updatedDispatches);
 
-        const modePrefix = isAutoDispatch ? '[Auto-Dispatch] ' : '';
+        const modePrefix = isAutoDispatch ? '[Pengerahan Otomatis] ' : '';
         setDispatchNotice({
           type: 'success',
           message: `${modePrefix}${result.selectedResponder.name} (${originPostId}) dikerahkan ke ${targetNode.code} (${result.route.totalDistanceKm} km, ${result.route.hopCount} ruas).`,
@@ -692,11 +692,11 @@ export const AdminCommandCenter: React.FC = () => {
     {
       label: 'Komando Lapangan',
       items: [
-        { id: 'map', label: 'Peta Taktis Live', shortTitle: 'Peta Taktis Tahura Raden Soerjo', icon: MapIcon },
+        { id: 'map', label: 'Peta Taktis', shortTitle: 'Peta Taktis Tahura Raden Soerjo', icon: MapIcon },
         {
           id: 'operations',
           label: 'Verifikasi & KPI',
-          shortTitle: 'Pusat Verifikasi FIFO & Insiden',
+          shortTitle: 'Pusat Verifikasi Laporan & Insiden',
           icon: ClipboardCheck,
           badge: snapshot?.queue.metrics.currentLength ?? 0,
         },
@@ -914,7 +914,7 @@ export const AdminCommandCenter: React.FC = () => {
               {primaryDispatch && (
                 <button
                   onClick={() => switchTab('map')}
-                  title="Klik untuk kembali ke Peta Taktis Live"
+                  title="Klik untuk kembali ke Peta Taktis"
                   className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-ember-50 hover:bg-ember-100 border border-ember-200 text-ember-700 text-xs font-bold transition-colors max-w-[240px] sm:max-w-[320px]"
                 >
                   <span
@@ -976,7 +976,7 @@ export const AdminCommandCenter: React.FC = () => {
 
               <button
                 onClick={loadSnapshot}
-                title="Muat ulang data real-time"
+                title="Muat ulang data terbaru"
                 className="p-2 rounded-xl border border-canvas-line bg-white hover:bg-pine-50 text-pine-700"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -988,7 +988,7 @@ export const AdminCommandCenter: React.FC = () => {
         <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 flex-1">
           {!snapshot ? (
             <div className="py-20 text-center text-sm text-slate-500">
-              Memuat data real-time Tahura Raden Soerjo &amp; 6 struktur data...
+              Memuat data kawasan Tahura Raden Soerjo...
             </div>
           ) : (
             <>

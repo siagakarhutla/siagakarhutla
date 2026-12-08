@@ -330,7 +330,7 @@ export const LoginPage: React.FC = () => {
                     }}
                     className="font-bold text-pine-700 hover:underline"
                   >
-                    Daftar akun pelapor
+                    Daftar akun warga
                   </button>
                 </>
               )}

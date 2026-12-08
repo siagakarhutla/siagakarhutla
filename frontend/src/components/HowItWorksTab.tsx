@@ -84,10 +84,10 @@ export const HowItWorksTab: React.FC = () => {
     <div className="space-y-6">
       <div className="bg-white rounded-2xl border border-slate-200 p-6">
         <div className="flex items-center gap-2 text-emerald-800 text-xs font-bold uppercase tracking-wider">
-          <BookOpen className="w-4 h-4" /> Dokumentasi Arsitektur In-App
+          <BookOpen className="w-4 h-4" /> Dokumentasi Arsitektur Aplikasi
         </div>
         <h2 className="mt-1 text-xl font-bold text-slate-900">
-          Alur Kerja Sistem SiagaKarhutla (6 Langkah End-to-End)
+          Alur Kerja Sistem SiagaKarhutla (6 Langkah Menyeluruh)
         </h2>
         <p className="text-xs text-slate-600 mt-1">
           Prototipe sistem pendukung keputusan pemantauan hotspot dan simulasi optimasi rute berbasis data geospasial
