@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Flame,
   CloudFog,
@@ -11,9 +11,16 @@ import {
   MapPin,
   Search,
   HardHat,
+  Route as RouteIcon,
   X,
 } from 'lucide-react';
-import { FullSystemSnapshot, HotspotSeverity, HotspotStatus, QueuedReportItem } from '../types';
+import {
+  FullSystemSnapshot,
+  HotspotSeverity,
+  HotspotStatus,
+  NearestResponderResponse,
+  QueuedReportItem,
+} from '../types';
 import { apiRequest } from '../lib/api';
 
 interface AdminVerificationPanelProps {
@@ -45,6 +52,8 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
   const [busy, setBusy] = useState(false);
   const [incidentSearch, setIncidentSearch] = useState('');
   const [editDraft, setEditDraft] = useState<EditHotspotDraft | null>(null);
+  const [dijkstraRec, setDijkstraRec] = useState<NearestResponderResponse | null>(null);
+  const [dijkstraLoading, setDijkstraLoading] = useState(false);
 
   const selectedReport: QueuedReportItem | null = useMemo(() => {
     if (snapshot.queue.items.length === 0) return null;
@@ -54,6 +63,39 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
       null
     );
   }, [snapshot.queue.items, selectedQueueId]);
+
+  // Auto-compute nearest Regu TRC via Dijkstra whenever the selected waiting report changes
+  useEffect(() => {
+    if (!selectedReport) {
+      setDijkstraRec(null);
+      return;
+    }
+    let cancelled = false;
+    setDijkstraLoading(true);
+    apiRequest<NearestResponderResponse>(
+      `/routes/nearest-responder?targetNodeId=${encodeURIComponent(selectedReport.nodeId)}`,
+    )
+      .then((res) => {
+        if (cancelled) return;
+        setDijkstraRec(res);
+        if (res.found && res.selectedResponder) {
+          setSelectedResponders((prev) => ({
+            ...prev,
+            [selectedReport.id]: prev[selectedReport.id] ?? res.selectedResponder!.id,
+          }));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDijkstraRec(null);
+      })
+      .finally(() => {
+        if (!cancelled) setDijkstraLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedReport?.id, selectedReport?.nodeId, snapshot.graph.blockedEdgeCount]);
 
   const counts = useMemo(() => {
     const nodes = snapshot.nodes;
@@ -83,7 +125,26 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
     if (!front) return;
     setBusy(true);
     try {
-      const responderId = selectedResponders[front.id] || snapshot.responders[0]?.id || null;
+      // Compute nearest Regu TRC via Dijkstra for the FRONT report unless Admin explicitly picked one
+      let responderId = selectedResponders[front.id] || null;
+      let autoNote = '';
+      if (!responderId) {
+        try {
+          const rec = await apiRequest<NearestResponderResponse>(
+            `/routes/nearest-responder?targetNodeId=${encodeURIComponent(front.nodeId)}`,
+          );
+          if (rec.found && rec.selectedResponder && rec.route) {
+            responderId = rec.selectedResponder.id;
+            autoNote = ` → ${rec.selectedResponder.name} (${rec.route.totalDistanceKm} km via Dijkstra)`;
+          }
+        } catch {
+          // fallback below
+        }
+      }
+      if (!responderId) {
+        responderId = snapshot.responders[0]?.id ?? null;
+      }
+
       const res = await apiRequest<{ metrics: { stepCount: number; executionTimeMs: number } }>(
         '/reports/dequeue',
         {
@@ -92,7 +153,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
         },
       );
       setFeedback(
-        `Dequeue FIFO berhasil untuk ${front.nodeCode} (${res.metrics.stepCount} langkah, ${res.metrics.executionTimeMs} ms).`,
+        `Antrean terdepan ${front.nodeCode} berhasil diverifikasi${autoNote} (${res.metrics.executionTimeMs} ms).`,
       );
       await onRefresh();
     } catch (err) {
@@ -435,11 +496,52 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
                 {selectedReport.description}
               </div>
 
-              <div className="space-y-2 pt-1">
+              <div className="space-y-2.5 pt-1">
+                {/* Automatic Dijkstra Nearest-Post Recommendation Banner */}
+                <div className="rounded-xl bg-pine-50 border border-pine-200 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-pine-900">
+                    <RouteIcon className="w-4 h-4 text-pine-700 shrink-0" />
+                    {dijkstraLoading ? (
+                      <span>Menghitung posko Regu TRC terdekat (Dijkstra)...</span>
+                    ) : dijkstraRec?.found && dijkstraRec.selectedResponder && dijkstraRec.route ? (
+                      <span>
+                        Rekomendasi Terdekat (Dijkstra):{' '}
+                        <strong>{dijkstraRec.selectedResponder.name}</strong>{' '}
+                        <span className="font-mono text-pine-700 font-bold">
+                          ({dijkstraRec.route.totalDistanceKm} km • {dijkstraRec.route.hopCount} ruas)
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-red-700 font-semibold">
+                        Seluruh jalur menuju lokasi ini sedang terblokir; pilih regu secara manual atau buka blokade.
+                      </span>
+                    )}
+                  </div>
+                  {dijkstraRec?.found && dijkstraRec.selectedResponder && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedResponders((prev) => ({
+                          ...prev,
+                          [selectedReport.id]: dijkstraRec.selectedResponder!.id,
+                        }))
+                      }
+                      className="text-[11px] font-bold text-pine-700 hover:underline shrink-0"
+                    >
+                      Gunakan Rekomendasi
+                    </button>
+                  )}
+                </div>
+
                 <label className="block text-xs font-bold text-slate-700">Pilih Regu TRC untuk Ditugaskan</label>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <select
-                    value={selectedResponders[selectedReport.id] ?? snapshot.responders[0]?.id ?? ''}
+                    value={
+                      selectedResponders[selectedReport.id] ??
+                      dijkstraRec?.selectedResponder?.id ??
+                      snapshot.responders[0]?.id ??
+                      ''
+                    }
                     onChange={(e) =>
                       setSelectedResponders((prev) => ({ ...prev, [selectedReport.id]: e.target.value }))
                     }

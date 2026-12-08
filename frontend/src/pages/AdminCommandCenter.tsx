@@ -731,9 +731,31 @@ export const AdminCommandCenter: React.FC = () => {
   const stackSize = snapshot?.stack.size ?? 0;
   const primaryDispatch = activeDispatches[0] ?? null;
 
+  const scrollPositionsRef = useRef<Partial<Record<CommandTab, number>>>({});
+
+  const switchTab = useCallback(
+    (nextTab: CommandTab) => {
+      if (nextTab === activeTab) {
+        setMobileMenuOpen(false);
+        return;
+      }
+      scrollPositionsRef.current[activeTab] = window.scrollY;
+      setActiveTab(nextTab);
+      setMobileMenuOpen(false);
+    },
+    [activeTab],
+  );
+
+  useEffect(() => {
+    const targetY = scrollPositionsRef.current[activeTab] ?? 0;
+    const rafId = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: targetY, behavior: 'auto' });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeTab]);
+
   const handleSelectNav = (tabId: CommandTab) => {
-    setActiveTab(tabId);
-    setMobileMenuOpen(false);
+    switchTab(tabId);
   };
 
   return (
@@ -891,7 +913,7 @@ export const AdminCommandCenter: React.FC = () => {
               {/* Clickable Mini Status Pill when any TRC unit is active */}
               {primaryDispatch && (
                 <button
-                  onClick={() => setActiveTab('map')}
+                  onClick={() => switchTab('map')}
                   title="Klik untuk kembali ke Peta Taktis Live"
                   className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-ember-50 hover:bg-ember-100 border border-ember-200 text-ember-700 text-xs font-bold transition-colors max-w-[240px] sm:max-w-[320px]"
                 >
@@ -987,7 +1009,7 @@ export const AdminCommandCenter: React.FC = () => {
                   }}
                   onOpenDeviceSim={(nodeId) => {
                     setSimNodeId(nodeId);
-                    setActiveTab('device');
+                    switchTab('device');
                   }}
                 />
               )}
@@ -1000,7 +1022,7 @@ export const AdminCommandCenter: React.FC = () => {
                   }}
                   onJumpToMap={(nodeId) => {
                     setFocusedNodeId(nodeId);
-                    setActiveTab('map');
+                    switchTab('map');
                   }}
                 />
               )}
@@ -1012,7 +1034,7 @@ export const AdminCommandCenter: React.FC = () => {
                   onSelectNode={(nodeId) => setSimNodeId(nodeId)}
                   onJumpToMap={(nodeId) => {
                     setFocusedNodeId(nodeId);
-                    setActiveTab('map');
+                    switchTab('map');
                   }}
                   onRefresh={async () => {
                     await loadSnapshot();
@@ -1025,11 +1047,11 @@ export const AdminCommandCenter: React.FC = () => {
                   nodes={snapshot.nodes}
                   onJumpToMap={(nodeId) => {
                     setFocusedNodeId(nodeId);
-                    setActiveTab('map');
+                    switchTab('map');
                   }}
                   onJumpToSim={(nodeId) => {
                     setSimNodeId(nodeId);
-                    setActiveTab('device');
+                    switchTab('device');
                   }}
                 />
               )}
@@ -1042,11 +1064,11 @@ export const AdminCommandCenter: React.FC = () => {
                   }}
                   onFocusMapNode={(nodeId) => {
                     setFocusedNodeId(nodeId);
-                    setActiveTab('map');
+                    switchTab('map');
                   }}
                   onShowRouteOnMap={(coords) => {
                     setHighlightedRoute(coords);
-                    setActiveTab('map');
+                    switchTab('map');
                   }}
                 />
               )}

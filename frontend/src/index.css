@@ -16,6 +16,41 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes loginMistDrift {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(48px);
+  }
+}
+
+@keyframes loginEmberFloat {
+  0% {
+    transform: translateY(0px) translateX(0px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.8;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-210px) translateX(18px);
+    opacity: 0;
+  }
+}
+
+.login-mist-drift {
+  animation: loginMistDrift 16s ease-in-out infinite;
+}
+
+.login-ember-float {
+  animation: loginEmberFloat 8s ease-out infinite;
+}
+
 .leaflet-container {
   z-index: 10;
   font-family: inherit;

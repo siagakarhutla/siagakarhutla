@@ -27,6 +27,14 @@ export const ResponderDashboard: React.FC = () => {
 
   const originPost = user?.assignedPostId || 'TRT-00';
 
+  const POST_SECTOR_INFO: Record<string, { postName: string; regionId: string; sectorLabel: string }> = {
+    'TRT-00': { postName: 'Pos Pendakian Tretes', regionId: 'BLK-TRT', sectorLabel: 'Jalur Tretes & Prigen' },
+    'LWG-00': { postName: 'Pos Pendakian Lawang', regionId: 'BLK-LWG', sectorLabel: 'Jalur Lawang & Sabana' },
+    'SBR-00': { postName: 'Pos Pendakian Sumberbrantas', regionId: 'BLK-SBR', sectorLabel: 'Jalur Cangar & Kembar' },
+    'TMB-00': { postName: 'Pos Pendakian Tambaksari', regionId: 'BLK-TMB', sectorLabel: 'Jalur Tambaksari & Purwodadi' },
+  };
+  const postSector = POST_SECTOR_INFO[originPost] ?? POST_SECTOR_INFO['TRT-00'];
+
   const loadData = async () => {
     try {
       const [hsRes, patrolRes] = await Promise.all([
@@ -58,6 +66,11 @@ export const ResponderDashboard: React.FC = () => {
   const waitingTasks = hotspots.filter(
     (h) => !h.assignedResponderId && (h.status === 'menunggu' || h.status === 'aktif'),
   );
+  const prioritizedWaitingTasks = [...waitingTasks].sort((a, b) => {
+    const aLocal = a.node.region?.id === postSector.regionId ? 0 : 1;
+    const bLocal = b.node.region?.id === postSector.regionId ? 0 : 1;
+    return aLocal - bLocal;
+  });
   const completedToday = hotspots.filter(
     (h) =>
       h.status === 'padam' &&
@@ -155,6 +168,19 @@ export const ResponderDashboard: React.FC = () => {
       </header>
 
       <main className="max-w-5xl w-full mx-auto px-4 py-6 space-y-6 flex-1">
+        {/* Specialized Posko Identity Banner */}
+        <section className="rounded-2xl bg-stone-900 text-white px-4 sm:px-5 py-3.5 border border-stone-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ember-200">
+              Markas Penugasan • {originPost}
+            </div>
+            <div className="text-sm sm:text-base font-extrabold">{postSector.postName}</div>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-stone-200">
+            Sektor Utama: {postSector.sectorLabel}
+          </span>
+        </section>
+
         {toast && (
           <div className="rounded-xl bg-stone-900 text-amber-50 px-4 py-3 text-xs font-medium shadow-md border border-ember-500/40">
             {toast}
@@ -288,30 +314,42 @@ export const ResponderDashboard: React.FC = () => {
             <Clock className="w-4 h-4 text-ember-600" /> Menunggu Regu TRC ({waitingTasks.length})
           </h2>
           <div className="grid sm:grid-cols-2 gap-3">
-            {waitingTasks.map((task) => (
-              <div
-                key={task.id}
-                className="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-slate-900">
-                      {task.node.code} — {task.node.name}
-                    </span>
-                    <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                      {task.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-1.5 line-clamp-2">{task.description}</p>
-                </div>
-                <button
-                  onClick={() => handleClaimTask(task.id)}
-                  className="w-full py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
+            {prioritizedWaitingTasks.map((task) => {
+              const isOwnSector = task.node.region?.id === postSector.regionId;
+              return (
+                <div
+                  key={task.id}
+                  className={`rounded-2xl bg-white border p-4 flex flex-col justify-between gap-3 ${
+                    isOwnSector ? 'border-ember-400 ring-1 ring-ember-400/30' : 'border-canvas-line'
+                  }`}
                 >
-                  Ambil &amp; Tangani Tugas Ini
-                </button>
-              </div>
-            ))}
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-slate-900">
+                        {task.node.code} — {task.node.name}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isOwnSector && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-ember-50 text-ember-700 border border-ember-200">
+                            Sektor Posko Anda
+                          </span>
+                        )}
+                        <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          {task.status}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1.5 line-clamp-2">{task.description}</p>
+                  </div>
+                  <button
+                    onClick={() => handleClaimTask(task.id)}
+                    className="w-full py-2 rounded-xl bg-ember-600 hover:bg-ember-700 text-white text-xs font-bold"
+                  >
+                    Ambil &amp; Tangani Tugas Ini
+                  </button>
+                </div>
+              );
+            })}
             {waitingTasks.length === 0 && (
               <div className="sm:col-span-2 rounded-2xl bg-white border border-slate-200 p-6 text-center text-xs text-slate-400">
                 Semua laporan yang masuk telah memiliki regu penanggung jawab.
