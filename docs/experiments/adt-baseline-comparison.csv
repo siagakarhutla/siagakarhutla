@@ -1,0 +1,10 @@
+experiment,datasetSize,repetitions,pureAdtLabel,pureAdtBigO,pureMeanMs,pureMedianMs,pureSdMs,pureP95Ms,baselineLabel,baselineBigO,baselineMeanMs,baselineMedianMs,baselineSdMs,baselineP95Ms,speedupRatio
+Queue Enqueue + Dequeue (N ops),50,30,ReportQueue (Linked-Node),O(1) per op,0.114,0.0935,0.1205,0.1729,Array.shift() Baseline,O(n) per dequeue,0.0067,0.006,0.0021,0.0102,0.06
+Hotspot Insert with Duplicate Guard (N ops),50,30,CircularHotspotLinkedList (nodeIndex),O(1) per insert,0.0568,0.0483,0.0825,0.0712,Linear-Scan Insert Baseline,O(n) per insert,0.0196,0.0149,0.0144,0.0286,0.35
+Dijkstra Shortest Path (Sparse Graph),50,30,RouteGraph + MinPriorityQueue,O((V+E) log V),0.0495,0.0498,0.0091,0.0658,Linear-Scan Dijkstra Baseline,O(V^2),0.1083,0.1017,0.0537,0.1878,2.19
+Queue Enqueue + Dequeue (N ops),200,30,ReportQueue (Linked-Node),O(1) per op,0.3626,0.3392,0.1417,0.6388,Array.shift() Baseline,O(n) per dequeue,0.0203,0.0188,0.0233,0.0296,0.06
+Hotspot Insert with Duplicate Guard (N ops),200,30,CircularHotspotLinkedList (nodeIndex),O(1) per insert,0.0542,0.0521,0.0056,0.0675,Linear-Scan Insert Baseline,O(n) per insert,0.119,0.1144,0.0222,0.1315,2.2
+Dijkstra Shortest Path (Sparse Graph),200,30,RouteGraph + MinPriorityQueue,O((V+E) log V),0.063,0.0517,0.0489,0.0758,Linear-Scan Dijkstra Baseline,O(V^2),0.6576,0.426,0.4446,1.6487,10.44
+Queue Enqueue + Dequeue (N ops),1000,30,ReportQueue (Linked-Node),O(1) per op,1.4264,1.2125,0.4938,2.3967,Array.shift() Baseline,O(n) per dequeue,0.0692,0.0608,0.0205,0.099,0.05
+Hotspot Insert with Duplicate Guard (N ops),1000,30,CircularHotspotLinkedList (nodeIndex),O(1) per insert,0.458,0.4742,0.1333,0.7717,Linear-Scan Insert Baseline,O(n) per insert,2.1063,1.3481,1.5657,6.6026,4.6
+Dijkstra Shortest Path (Sparse Graph),1000,30,RouteGraph + MinPriorityQueue,O((V+E) log V),0.5291,0.4095,0.3092,1.1105,Linear-Scan Dijkstra Baseline,O(V^2),11.2398,10.4999,1.7048,14.5397,21.24
