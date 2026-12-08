@@ -18,28 +18,28 @@ const DEMO_ACCOUNTS: Record<
   { label: string; badge: string; desc: string; email: string; password: string; accent: string }
 > = {
   admin: {
-    label: 'Admin / Pusat Komando',
-    badge: 'Command Center 5 Tab',
-    desc: 'Peta Live, Simulasi ESP32, Inspektor 6 Struktur Data',
+    label: 'Admin Posko',
+    badge: 'Pusat Komando',
+    desc: 'Peta taktis, verifikasi laporan, dan pengelolaan kawasan',
     email: 'admin@siagakarhutla.id',
     password: 'admin123',
-    accent: 'border-emerald-600 bg-emerald-50/70 text-emerald-900',
+    accent: 'border-pine-600 bg-pine-50/80 text-pine-900',
   },
   responder: {
-    label: 'Tim Reaksi Cepat (TRC)',
-    badge: 'Lapangan & Rute',
-    desc: 'Tugas penanganan, rute Dijkstra/BFS/DFS & pemantauan',
+    label: 'Regu TRC',
+    badge: 'Tim Reaksi Cepat',
+    desc: 'Daftar tugas lapangan, optimasi rute, dan pemadaman',
     email: 'responder@siagakarhutla.id',
     password: 'responder123',
-    accent: 'border-orange-500 bg-orange-50/80 text-orange-950',
+    accent: 'border-ember-500 bg-ember-50/80 text-ember-700',
   },
   reporter: {
     label: 'Warga / Pelapor',
-    badge: 'Pelaporan & Pantauan',
-    desc: 'Lapor titik api, gauge kondisi & kalender riwayat',
+    badge: 'Pelaporan',
+    desc: 'Lapor titik api, pantau kondisi kawasan, dan riwayat',
     email: 'reporter@siagakarhutla.id',
     password: 'reporter123',
-    accent: 'border-sky-600 bg-sky-50/70 text-sky-950',
+    accent: 'border-sky-600 bg-sky-50/80 text-sky-950',
   },
 };
 
@@ -105,48 +105,47 @@ export const LoginPage: React.FC = () => {
           <Logo size={44} variant="dark" subtitle="Kawasan Tahura Raden Soerjo • Arjuno–Welirang" />
 
           <div className="mt-10 max-w-xl">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-emerald-300 text-xs font-semibold">
               <Radio className="w-3.5 h-3.5 animate-pulse" />
-              Prototipe Sistem Pendukung Keputusan Karhutla • SDG 13 & SDG 15
+              Tahura Raden Soerjo • Lereng Arjuno–Welirang
             </span>
-            <h1 className="mt-4 text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
-              Pemantauan Hotspot Real-Time &amp; Optimasi Rute Tim Reaksi Cepat
+            <h1 className="mt-4 text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
+              Pemantauan Titik Api &amp; Koordinasi Regu TRC
             </h1>
-            <p className="mt-4 text-slate-300 text-sm lg:text-base leading-relaxed">
-              Mengintegrasikan 6 struktur data murni (Stack Undo/Redo, Queue FIFO O(1), Doubly Circular
-              Linked List Siklus Pemantauan, N-ary RegionTree, Rekursif Backtracking, dan Graf Dijkstra Min-Heap)
-              pada jaringan {stats.monitorNodes} titik jalur pendakian Gunung Arjuno–Welirang.
+            <p className="mt-4 text-pine-100/80 text-sm lg:text-base leading-relaxed">
+              Pantau kondisi suhu dan asap di {stats.monitorNodes} titik jalur pendakian, verifikasi laporan warga
+              secara berurutan, dan arahkan Regu TRC lewat jalur tercepat dari 4 posko pendakian.
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-2 gap-4 max-w-xl">
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <div className="flex items-center gap-2 text-emerald-300 text-xs font-medium">
+          <div className="mt-10 grid grid-cols-2 gap-3.5 max-w-xl">
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
+              <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold">
                 <MapPin className="w-4 h-4" /> Titik Pantau &amp; Posko
               </div>
-              <div className="mt-1.5 text-2xl font-bold">{stats.monitorNodes} Node</div>
-              <div className="text-xs text-slate-400">{stats.trailEdges ?? 31} ruas jalur berbobot (km)</div>
+              <div className="mt-1.5 text-2xl font-extrabold font-mono tabular-nums">{stats.monitorNodes}</div>
+              <div className="text-xs text-pine-200/70">{stats.trailEdges ?? 31} ruas jalur pendakian</div>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <div className="flex items-center gap-2 text-orange-300 text-xs font-medium">
-                <Flame className="w-4 h-4" /> Regu TRC Aktif
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
+              <div className="flex items-center gap-2 text-ember-200 text-xs font-semibold">
+                <Flame className="w-4 h-4" /> Regu TRC Siaga
               </div>
-              <div className="mt-1.5 text-2xl font-bold">{stats.activeResponders} Regu</div>
-              <div className="text-xs text-slate-400">{stats.activeHotspots} hotspot aktif/ditangani</div>
+              <div className="mt-1.5 text-2xl font-extrabold font-mono tabular-nums">{stats.activeResponders}</div>
+              <div className="text-xs text-pine-200/70">{stats.activeHotspots} titik api aktif</div>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <div className="flex items-center gap-2 text-sky-300 text-xs font-medium">
-                <Users className="w-4 h-4" /> Peran Pengguna
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
+              <div className="flex items-center gap-2 text-sky-300 text-xs font-semibold">
+                <Users className="w-4 h-4" /> Akses Multi-Peran
               </div>
-              <div className="mt-1.5 text-2xl font-bold">{stats.rolesCount} Peran</div>
-              <div className="text-xs text-slate-400">Admin, TRC Lapangan, Warga</div>
+              <div className="mt-1.5 text-2xl font-extrabold font-mono tabular-nums">{stats.rolesCount}</div>
+              <div className="text-xs text-pine-200/70">Admin, Regu TRC, Warga</div>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <div className="flex items-center gap-2 text-amber-300 text-xs font-medium">
-                <ShieldAlert className="w-4 h-4" /> Status Telemetri
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
+              <div className="flex items-center gap-2 text-amber-300 text-xs font-semibold">
+                <ShieldAlert className="w-4 h-4" /> Jaringan Sensor
               </div>
-              <div className="mt-1.5 text-sm font-semibold text-emerald-300">{stats.telemetryStatus}</div>
-              <div className="text-xs text-slate-400">Sinkronisasi SQLite WAL</div>
+              <div className="mt-1.5 text-sm font-bold text-emerald-300">Pemantauan Aktif</div>
+              <div className="text-xs text-pine-200/70">Mode simulasi telemetri</div>
             </div>
           </div>
         </div>

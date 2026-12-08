@@ -212,17 +212,15 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
       {/* Header & Export CTA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-pine-600">
-            Operasi Lapangan • Antrean FIFO &amp; Manajemen Insiden
-          </p>
-          <h2 className="text-xl font-extrabold text-slate-900">Pusat Verifikasi Laporan &amp; Ringkasan KPI</h2>
+          <h2 className="text-xl font-extrabold text-slate-900">Verifikasi Laporan &amp; Ringkasan Kawasan</h2>
+          <p className="text-xs text-slate-500 mt-0.5">Kelola antrean laporan masuk dan penugasan Regu TRC.</p>
         </div>
         <button
           onClick={handleExportCsv}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-pine-50 text-pine-800 border border-canvas-line text-xs font-bold shadow-sm transition-colors self-start sm:self-auto"
         >
           <Download className="w-3.5 h-3.5 text-pine-600" />
-          Unduh Rekap Kawasan (CSV)
+          Unduh Rekap (CSV)
         </button>
       </div>
 
@@ -292,10 +290,7 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
       <div className="grid lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 rounded-2xl bg-white border border-canvas-line shadow-sm overflow-hidden flex flex-col">
           <div className="px-5 py-4 border-b border-canvas-line flex items-center justify-between gap-2 bg-[#faf9f5]">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-pine-600">Queue • FIFO O(1)</span>
-              <h3 className="text-sm font-extrabold text-slate-900">Antrean Laporan Masuk</h3>
-            </div>
+            <h3 className="text-sm font-extrabold text-slate-900">Antrean Laporan Masuk</h3>
             <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold font-mono">
               {snapshot.queue.metrics.currentLength} antre
             </span>
@@ -481,11 +476,8 @@ export const AdminVerificationPanel: React.FC<AdminVerificationPanelProps> = ({
       <div className="rounded-2xl bg-white border border-canvas-line shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-canvas-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#faf9f5]">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-pine-600">
-              CRUD Operasional • Tersinkron ke Circular Linked List &amp; Stack Undo
-            </span>
             <h3 className="text-sm font-extrabold text-slate-900">
-              Register Insiden Aktif &amp; Sedang Dipadamkan ({snapshot.linkedList.size})
+              Daftar Insiden Aktif &amp; Sedang Dipadamkan ({snapshot.linkedList.size})
             </h3>
           </div>
           <div className="relative w-full sm:w-64">

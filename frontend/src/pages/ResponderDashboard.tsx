@@ -13,6 +13,7 @@ import {
 import { Logo } from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
+import { useRealtimeSync } from '../lib/useRealtimeSync';
 import { HotspotRecord, PatrolNodeItem, RouteComparisonResponse } from '../types';
 
 export const ResponderDashboard: React.FC = () => {
@@ -43,6 +44,8 @@ export const ResponderDashboard: React.FC = () => {
   useEffect(() => {
     void loadData();
   }, []);
+
+  const realtimeConnected = useRealtimeSync(loadData);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -118,19 +121,32 @@ export const ResponderDashboard: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-orange-50/40">
-      {/* Orange/Amber Field Responder Navbar */}
-      <header className="bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 text-white shadow-sm sticky top-0 z-20">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Logo size={34} variant="dark" subtitle={`Unit Lapangan TRC • Markas ${originPost}`} />
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-canvas flex flex-col overflow-x-hidden">
+      {/* Dark Charcoal Tactical Header with Ember Accent (high contrast for SiagaKarhutla logo) */}
+      <header className="bg-stone-950 text-white border-b-2 border-ember-500 shadow-sm sticky top-0 z-20">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <Logo size={34} variant="dark" subtitle={`Regu TRC • Posko ${originPost}`} />
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-stone-200"
+              title="Pembaruan data otomatis aktif"
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  realtimeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                }`}
+              />
+              {realtimeConnected ? 'Live' : 'Menyambungkan'}
+            </span>
             <div className="text-right hidden sm:block">
-              <div className="text-sm font-bold">{user?.name}</div>
-              <div className="text-[11px] text-amber-100">Tim Reaksi Cepat (TRC)</div>
+              <div className="text-xs font-bold text-white">{user?.name}</div>
+              <div className="text-[11px] text-ember-200">Regu TRC</div>
             </div>
             <button
               onClick={logout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-ember-600/25 hover:bg-ember-600/40 border border-ember-500/40 text-xs font-bold text-white"
             >
               <LogOut className="w-3.5 h-3.5" /> Keluar
             </button>
@@ -138,46 +154,50 @@ export const ResponderDashboard: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+      <main className="max-w-5xl w-full mx-auto px-4 py-6 space-y-6 flex-1">
         {toast && (
-          <div className="rounded-xl bg-amber-950 text-amber-50 px-4 py-3 text-xs font-medium shadow-md">
+          <div className="rounded-xl bg-stone-900 text-amber-50 px-4 py-3 text-xs font-medium shadow-md border border-ember-500/40">
             {toast}
           </div>
         )}
 
         {/* Daily Performance & Patrol Rotation Strip */}
         <section className="grid sm:grid-cols-3 gap-4">
-          <div className="rounded-2xl bg-white border-2 border-orange-200 p-4">
-            <div className="text-xs font-semibold text-orange-700">Selesai Ditangani Hari Ini</div>
-            <div className="mt-1 text-3xl font-extrabold text-orange-950">{completedToday} Titik</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Kinerja harian regu aktif</div>
+          <div className="rounded-2xl bg-white border border-canvas-line border-t-4 border-t-ember-500 p-4 shadow-sm">
+            <div className="text-xs font-bold text-ember-700">Selesai Ditangani Hari Ini</div>
+            <div className="mt-1 text-3xl font-extrabold text-slate-900 font-mono tabular-nums">
+              {completedToday} <span className="text-sm font-semibold text-slate-500 font-sans">Titik</span>
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Capaian harian Regu TRC</div>
           </div>
 
-          <div className="rounded-2xl bg-white border border-amber-200 p-4">
-            <div className="text-xs font-semibold text-amber-700">Tugas Aktif Saya</div>
-            <div className="mt-1 text-3xl font-extrabold text-slate-900">{myTasks.length} Lokasi</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Menunggu petugas: {waitingTasks.length}</div>
+          <div className="rounded-2xl bg-white border border-canvas-line p-4 shadow-sm">
+            <div className="text-xs font-bold text-slate-600">Tugas Aktif Regu</div>
+            <div className="mt-1 text-3xl font-extrabold text-slate-900 font-mono tabular-nums">
+              {myTasks.length} <span className="text-sm font-semibold text-slate-500 font-sans">Lokasi</span>
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Menunggu Regu TRC: {waitingTasks.length}</div>
           </div>
 
-          <div className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white p-4 flex flex-col justify-between">
+          <div className="rounded-2xl bg-stone-900 text-white p-4 flex flex-col justify-between shadow-sm border border-stone-800">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-amber-100 flex items-center gap-1">
-                <RefreshCw className="w-3.5 h-3.5" /> Siklus Pemantauan ({patrolCount} node)
+              <span className="text-xs font-bold text-ember-200 flex items-center gap-1.5">
+                <RefreshCw className="w-3.5 h-3.5" /> Fokus Cek Berkala ({patrolCount})
               </span>
             </div>
             <div className="my-1.5 text-sm font-bold truncate">
-              {patrolCurrent ? `${patrolCurrent.nodeCode} — ${patrolCurrent.nodeName}` : 'Tidak ada hotspot aktif'}
+              {patrolCurrent ? `${patrolCurrent.nodeCode} — ${patrolCurrent.nodeName}` : 'Tidak ada titik api aktif'}
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => handlePatrolStep('prev')}
-                className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-semibold"
+                className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
               >
-                <ArrowLeft className="w-3.5 h-3.5" /> Balik Arah
+                <ArrowLeft className="w-3.5 h-3.5" /> Sebelumnya
               </button>
               <button
                 onClick={() => handlePatrolStep('next')}
-                className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white text-orange-700 hover:bg-amber-50 text-xs font-bold"
+                className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-ember-600 hover:bg-ember-500 text-white text-xs font-bold"
               >
                 Berikutnya <ArrowRight className="w-3.5 h-3.5" />
               </button>
@@ -187,13 +207,13 @@ export const ResponderDashboard: React.FC = () => {
 
         {/* My Tasks Numbered Cards */}
         <section className="space-y-3">
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Flame className="w-5 h-5 text-orange-600" /> Tugas Saya ({myTasks.length})
+          <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <Flame className="w-5 h-5 text-ember-600" /> Tugas Regu TRC ({myTasks.length})
           </h2>
 
           {myTasks.length === 0 ? (
-            <div className="rounded-2xl bg-white border border-dashed border-orange-300 p-8 text-center text-sm text-slate-500">
-              Belum ada tugas aktif yang ditugaskan. Ambil tugas dari daftar &ldquo;Menunggu Petugas&rdquo; di bawah.
+            <div className="rounded-2xl bg-white border border-dashed border-canvas-line p-8 text-center text-sm text-slate-500">
+              Belum ada tugas aktif. Ambil tugas dari daftar &ldquo;Menunggu Regu TRC&rdquo; di bawah.
             </div>
           ) : (
             <div className="grid gap-4">
@@ -264,8 +284,8 @@ export const ResponderDashboard: React.FC = () => {
 
         {/* Waiting Tasks Queue */}
         <section className="space-y-3">
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-amber-600" /> Menunggu Petugas ({waitingTasks.length})
+          <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <Clock className="w-4 h-4 text-ember-600" /> Menunggu Regu TRC ({waitingTasks.length})
           </h2>
           <div className="grid sm:grid-cols-2 gap-3">
             {waitingTasks.map((task) => (

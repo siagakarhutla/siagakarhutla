@@ -27,6 +27,7 @@ import { AdminDSInspector } from '../components/AdminDSInspector';
 import { HowItWorksTab } from '../components/HowItWorksTab';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
+import { useRealtimeSync } from '../lib/useRealtimeSync';
 import {
   ActiveDispatch,
   DispatchNotice,
@@ -235,6 +236,8 @@ export const AdminCommandCenter: React.FC = () => {
   useEffect(() => {
     void loadSnapshot();
   }, [loadSnapshot]);
+
+  const realtimeConnected = useRealtimeSync(loadSnapshot);
 
   const handleGlobalUndo = useCallback(async () => {
     try {
@@ -809,18 +812,28 @@ export const AdminCommandCenter: React.FC = () => {
           {!sidebarCollapsed && (
             <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-[11px]">
               <div className="flex items-center gap-2 font-semibold text-emerald-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                SQLite WAL • 6 ADT Aktif
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    realtimeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                  }`}
+                />
+                {realtimeConnected ? 'Pembaruan Otomatis Aktif' : 'Menyambungkan...'}
               </div>
-              <div className="text-[10px] text-pine-200/70 mt-0.5 truncate">{user?.name} (Admin)</div>
+              <div className="text-[10px] text-pine-200/75 mt-0.5 truncate">{user?.name}</div>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5">
+          <div
+            className={`flex ${
+              sidebarCollapsed ? 'flex-col items-center gap-2' : 'flex-row items-center gap-1.5'
+            }`}
+          >
             <button
               onClick={toggleSidebar}
               title={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
-              className="hidden lg:inline-flex flex-1 items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-pine-100 text-xs font-semibold transition-colors"
+              className={`hidden lg:inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/5 hover:bg-white/15 text-pine-100 text-xs font-semibold transition-colors ${
+                sidebarCollapsed ? 'w-10 h-10 p-0' : 'flex-1 py-2 px-2.5'
+              }`}
             >
               {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
               {!sidebarCollapsed && <span>Ciutkan</span>}
@@ -828,8 +841,8 @@ export const AdminCommandCenter: React.FC = () => {
             <button
               onClick={logout}
               title="Keluar dari akun Admin"
-              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-ember-600/20 hover:bg-ember-600/35 text-ember-100 border border-ember-500/30 text-xs font-bold transition-colors ${
-                sidebarCollapsed ? 'w-full' : ''
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-ember-600/20 hover:bg-ember-600/35 text-ember-100 border border-ember-500/30 text-xs font-bold transition-colors ${
+                sidebarCollapsed ? 'w-10 h-10 p-0' : 'py-2 px-3'
               }`}
             >
               <LogOut className="w-4 h-4 shrink-0" />

@@ -23,6 +23,40 @@ export function signToken(payload: AuthPayload): string {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] });
 }
 
+export async function verifyTokenAgainstDb(token: string): Promise<AuthPayload | null> {
+  let decoded: AuthPayload;
+  try {
+    decoded = jwt.verify(token, JWT_SECRET) as AuthPayload;
+  } catch {
+    return null;
+  }
+
+  if (!decoded || typeof decoded.userId !== 'string' || !decoded.userId.trim()) {
+    return null;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: decoded.userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      assignedPostId: true,
+    },
+  });
+
+  if (!user) return null;
+
+  return {
+    userId: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role as UserRole,
+    assignedPostId: user.assignedPostId,
+  };
+}
+
 export async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {

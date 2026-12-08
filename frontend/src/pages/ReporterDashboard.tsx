@@ -18,6 +18,7 @@ import {
 import { Logo } from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
+import { useRealtimeSync } from '../lib/useRealtimeSync';
 import { HotspotRecord, HotspotSeverity, MonitorNode } from '../types';
 
 interface HistoryLog {
@@ -113,6 +114,8 @@ export const ReporterDashboard: React.FC = () => {
     void loadData();
   }, []);
 
+  const realtimeConnected = useRealtimeSync(loadData);
+
   const areaGauge = useMemo(() => {
     if (nodes.length === 0) {
       return { maxTemp: 26, maxSmoke: 40, minHum: 65, minSoil: 64, level: 'Aman' };
@@ -185,19 +188,32 @@ export const ReporterDashboard: React.FC = () => {
   const latestActiveReport = myReports.find((r) => r.status !== 'padam');
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col">
+    <div className="min-h-screen bg-canvas flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
       <header className="bg-white border-b border-canvas-line sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Logo size={34} subtitle="Portal Warga & Pelapor" />
-          <div className="flex items-center gap-3">
-            <div className="text-right hidden sm:block">
-              <div className="text-sm font-semibold text-slate-900">{user?.name}</div>
-              <div className="text-xs text-sky-700 font-medium">Warga / Pelapor</div>
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <Logo size={32} subtitle="Portal Warga" />
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-pine-50 border border-pine-200 text-[11px] font-semibold text-pine-800"
+              title="Pembaruan data otomatis aktif"
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  realtimeConnected ? 'bg-pine-600 animate-pulse' : 'bg-amber-400'
+                }`}
+              />
+              {realtimeConnected ? 'Live' : 'Menyambungkan'}
+            </span>
+            <div className="text-right hidden md:block">
+              <div className="text-xs font-bold text-slate-900">{user?.name}</div>
+              <div className="text-[11px] text-pine-700 font-medium">Warga / Pelapor</div>
             </div>
             <button
               onClick={logout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-canvas-line hover:bg-canvas text-xs font-bold text-slate-700 shrink-0"
             >
               <LogOut className="w-3.5 h-3.5" /> Keluar
             </button>
@@ -205,7 +221,7 @@ export const ReporterDashboard: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6 flex-1 min-w-0">
         {/* Active Report Status Banner */}
         {(bannerMessage || latestActiveReport) && (
           <div className="rounded-2xl bg-sky-50 border border-sky-200 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -290,9 +306,9 @@ export const ReporterDashboard: React.FC = () => {
           </div>
         </section>
 
-        <div className="grid lg:grid-cols-12 gap-6">
+        <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
           {/* Submit Hotspot Report Form */}
-          <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5">
+          <section className="lg:col-span-5 bg-white rounded-2xl border border-canvas-line p-4 sm:p-5 shadow-sm min-w-0">
             <h2 className="text-base font-bold text-slate-900">Laporkan Titik Api / Asap Baru</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Laporan akan masuk ke antrean verifikasi FIFO (Queue) Pusat Komando.
@@ -366,7 +382,7 @@ export const ReporterDashboard: React.FC = () => {
           </section>
 
           {/* Monthly Calendar & TRC Handling History */}
-          <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-5">
+          <section className="lg:col-span-7 bg-white rounded-2xl border border-canvas-line p-4 sm:p-5 space-y-5 shadow-sm min-w-0">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -423,7 +439,7 @@ export const ReporterDashboard: React.FC = () => {
 
             <div>
               <h3 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Riwayat Penanganan Petugas TRC
+                <CheckCircle2 className="w-4 h-4 text-pine-600" /> Riwayat Penanganan Regu TRC
               </h3>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {historyLogs

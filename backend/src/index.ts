@@ -13,6 +13,8 @@ import { hotspotsRouter } from './routes/hotspots.js';
 import { routesRouter } from './routes/routes.js';
 import { simulationRouter } from './routes/simulation.js';
 import { adminDsRouter } from './routes/adminDs.js';
+import { eventsRouter } from './routes/events.js';
+import { realtimeBus } from './services/realtimeBus.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -72,7 +74,25 @@ app.get('/api/public/stats', async (_req, res) => {
   }
 });
 
+// Automatically broadcast SSE `state_changed` on every successful mutating API request
+const REALTIME_MUTATION_PREFIXES = ['/api/reports', '/api/hotspots', '/api/routes', '/api/simulation', '/api/admin-ds'];
+app.use((req, res, next) => {
+  const isMutation = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method);
+  const matchesDomain = REALTIME_MUTATION_PREFIXES.some((prefix) => req.path.startsWith(prefix));
+  const isIsolatedBenchmark = req.path === '/api/admin-ds/benchmark';
+
+  if (isMutation && matchesDomain && !isIsolatedBenchmark) {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 400) {
+        realtimeBus.broadcast(`${req.method} ${req.path}`);
+      }
+    });
+  }
+  next();
+});
+
 // Mount API routes
+app.use('/api/events', eventsRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/hotspots', hotspotsRouter);
