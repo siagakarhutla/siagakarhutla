@@ -153,12 +153,22 @@ async function main(): Promise<void> {
     },
   });
 
+  // Normalize legacy Pos Tretes email if present from an older seed
+  const legacyTretes = await prisma.user.findUnique({ where: { email: 'responder@siagakarhutla.id' } });
+  const existingTretes = await prisma.user.findUnique({ where: { email: 'trc.tretes@siagakarhutla.id' } });
+  if (legacyTretes && !existingTretes) {
+    await prisma.user.update({
+      where: { id: legacyTretes.id },
+      data: { email: 'trc.tretes@siagakarhutla.id' },
+    });
+  }
+
   const responderTretes = await prisma.user.upsert({
-    where: { email: 'responder@siagakarhutla.id' },
+    where: { email: 'trc.tretes@siagakarhutla.id' },
     update: {},
     create: {
       name: 'Regu TRC Alfa (Pos Tretes)',
-      email: 'responder@siagakarhutla.id',
+      email: 'trc.tretes@siagakarhutla.id',
       passwordHash: responderHash,
       role: 'responder',
       assignedPostId: 'TRT-00',
@@ -269,7 +279,7 @@ async function main(): Promise<void> {
       },
     });
 
-    const h4 = await prisma.hotspot.create({
+    await prisma.hotspot.create({
       data: {
         nodeId: 'SBR-04',
         reporterId: reporterUser.id,
@@ -285,7 +295,7 @@ async function main(): Promise<void> {
       },
     });
 
-    const h5 = await prisma.hotspot.create({
+    await prisma.hotspot.create({
       data: {
         nodeId: 'TRT-02',
         reporterId: reporterUser.id,

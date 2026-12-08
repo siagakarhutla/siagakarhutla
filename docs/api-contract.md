@@ -29,7 +29,7 @@ Dokumen ini menjadi acuan resmi integrasi antara Backend (`Express + Prisma SQLi
 
 **Akun Demo Bawaan (`seed.ts`):**
 - Admin: `admin@siagakarhutla.id` / `admin123`
-- Tim Reaksi Cepat: `responder@siagakarhutla.id` / `responder123`
+- Tim Reaksi Cepat (Pos Tretes): `trc.tretes@siagakarhutla.id` / `responder123`
 - Warga / Pelapor: `reporter@siagakarhutla.id` / `reporter123`
 
 ---

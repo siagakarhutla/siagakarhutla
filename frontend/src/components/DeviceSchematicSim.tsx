@@ -232,7 +232,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
   return (
     <div className="grid lg:grid-cols-12 gap-6 items-start">
       {/* Left: Realistic Interactive Virtual Hardware Schematic */}
-      <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-canvas-line p-4 sm:p-5 space-y-4 min-w-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -319,7 +319,7 @@ export const DeviceSchematicSim: React.FC<DeviceSchematicSimProps> = ({
       </div>
 
       {/* Right: Terrain Diorama Animation (Top) + Controls & 4 Real-Time Sliders (Bottom) */}
-      <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+      <div className="lg:col-span-5 bg-white rounded-2xl border border-canvas-line p-4 sm:p-5 space-y-4 min-w-0">
         <div>
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <Flame className="w-4 h-4 text-orange-600" /> Simulasi Visual Lahan &amp; Kontrol Sensor

@@ -3,6 +3,7 @@ import { prisma } from '../services/prisma.js';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../middleware/auth.js';
 import { dsManager } from '../services/DataStructureManager.js';
 import { RegionLevel, RegionTreeNode } from '../data-structures/RegionTree.js';
+import { runDataStructureBenchmarks } from '../services/benchmarkService.js';
 
 export const adminDsRouter = Router();
 
@@ -190,6 +191,26 @@ adminDsRouter.delete(
       res.json({ tree: dsManager.regionTree.toJSON(summaries) });
     } catch (error) {
       res.status(400).json({ error: 'Gagal menghapus simpul wilayah.' });
+    }
+  },
+);
+
+/** POST /api/admin-ds/benchmark - Run empirical load benchmarks (N=50, 200, 1000) across all 6 ADTs */
+adminDsRouter.post(
+  '/benchmark',
+  requireAuth,
+  requireRole('admin'),
+  (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { sizes } = req.body as { sizes?: number[] };
+      const validSizes =
+        Array.isArray(sizes) && sizes.length > 0
+          ? sizes.filter((n) => typeof n === 'number' && Number.isFinite(n))
+          : [50, 200, 1000];
+      const report = runDataStructureBenchmarks(validSizes.length > 0 ? validSizes : [50, 200, 1000]);
+      res.json(report);
+    } catch (error) {
+      res.status(500).json({ error: 'Gagal menjalankan benchmark struktur data.' });
     }
   },
 );

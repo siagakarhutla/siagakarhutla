@@ -34,7 +34,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onOpenCommandCente
   };
 
   useEffect(() => {
-    loadSnapshot();
+    void loadSnapshot();
   }, []);
 
   const handleDequeueAssign = async () => {

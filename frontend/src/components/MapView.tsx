@@ -774,7 +774,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
       {/* Map + Regu TRC Sidebar */}
       <div className="grid lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-9 rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm h-[560px] relative">
+        <div className="lg:col-span-9 rounded-2xl overflow-hidden border border-canvas-line bg-white shadow-sm h-[560px] relative isolate z-0">
           {/* Floating Map Controls (Reset View + Clear Highlighted Route) */}
           <div className="absolute top-3 right-3 z-[400] flex flex-col items-end gap-2">
             <button

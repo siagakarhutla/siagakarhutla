@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldAlert, Flame, Users, Radio, MapPin, Sparkles, ArrowRight } from 'lucide-react';
+import { Radio, Sparkles, ArrowRight, ShieldAlert } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { LoginMountainVisual } from '../components/LoginMountainVisual';
 import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
 
@@ -13,39 +14,44 @@ interface PublicStats {
   telemetryStatus: string;
 }
 
-const DEMO_ACCOUNTS: Record<
+const ROLE_META: Record<
   UserRole,
-  { label: string; badge: string; desc: string; email: string; password: string; accent: string }
+  { label: string; shortLabel: string; desc: string; email: string; password: string }
 > = {
   admin: {
-    label: 'Admin / Pusat Komando',
-    badge: 'Command Center 5 Tab',
-    desc: 'Peta Live, Simulasi ESP32, Inspektor 6 Struktur Data',
+    label: 'Admin Posko',
+    shortLabel: 'Admin',
+    desc: 'Peta taktis, verifikasi laporan, dan pengelolaan kawasan',
     email: 'admin@siagakarhutla.id',
     password: 'admin123',
-    accent: 'border-emerald-600 bg-emerald-50/70 text-emerald-900',
   },
   responder: {
-    label: 'Tim Reaksi Cepat (TRC)',
-    badge: 'Lapangan & Rute',
-    desc: 'Tugas penanganan, rute Dijkstra/BFS/DFS & pemantauan',
-    email: 'responder@siagakarhutla.id',
+    label: 'Regu TRC',
+    shortLabel: 'Regu TRC',
+    desc: 'Tugas penanganan lapangan dan rute terpendek dari posko',
+    email: 'trc.tretes@siagakarhutla.id',
     password: 'responder123',
-    accent: 'border-orange-500 bg-orange-50/80 text-orange-950',
   },
   reporter: {
-    label: 'Warga / Pelapor',
-    badge: 'Pelaporan & Pantauan',
-    desc: 'Lapor titik api, gauge kondisi & kalender riwayat',
+    label: 'Warga / Pendaki',
+    shortLabel: 'Warga',
+    desc: 'Pantau kondisi jalur, cari jalur evakuasi, dan lapor titik api',
     email: 'reporter@siagakarhutla.id',
     password: 'reporter123',
-    accent: 'border-sky-600 bg-sky-50/70 text-sky-950',
   },
 };
+
+const TRC_POST_ACCOUNTS = [
+  { code: 'TRT-00', label: 'Pos Tretes', email: 'trc.tretes@siagakarhutla.id' },
+  { code: 'LWG-00', label: 'Pos Lawang', email: 'trc.lawang@siagakarhutla.id' },
+  { code: 'SBR-00', label: 'Pos Sumberbrantas', email: 'trc.cangar@siagakarhutla.id' },
+  { code: 'TMB-00', label: 'Pos Tambaksari', email: 'trc.tambaksari@siagakarhutla.id' },
+];
 
 export const LoginPage: React.FC = () => {
   const { login, register, sessionMessage, clearSessionMessage } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>('admin');
+  const [selectedTrcEmail, setSelectedTrcEmail] = useState(TRC_POST_ACCOUNTS[0].email);
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -55,31 +61,37 @@ export const LoginPage: React.FC = () => {
   const [stats, setStats] = useState<PublicStats>({
     monitorNodes: 30,
     trailEdges: 31,
-    activeResponders: 3,
-    activeHotspots: 3,
+    activeResponders: 4,
+    activeHotspots: 2,
     rolesCount: 3,
-    telemetryStatus: 'Aktif (ESP32 + DHT22 + MQ-2/7 + Soil Moisture + LoRa)',
+    telemetryStatus: 'Pemantauan Aktif',
   });
 
   useEffect(() => {
     fetch('/api/public/stats')
       .then((r) => r.json())
-      .then((d: PublicStats) => setStats(d))
-      .catch(() => {});
+      .then((data) => {
+        if (typeof data.monitorNodes === 'number') setStats(data);
+      })
+      .catch(() => {
+        // Fallback stats already populated
+      });
   }, []);
 
-  const handleAutofillDemo = () => {
-    const demo = DEMO_ACCOUNTS[selectedRole];
+  const activeDemoEmail = selectedRole === 'responder' ? selectedTrcEmail : ROLE_META[selectedRole].email;
+  const activeDemoPassword = ROLE_META[selectedRole].password;
+
+  const handleAutofillDemo = (overrideEmail?: string) => {
     setIsRegister(false);
-    setEmail(demo.email);
-    setPassword(demo.password);
+    setEmail(overrideEmail ?? activeDemoEmail);
+    setPassword(activeDemoPassword);
     setError(null);
+    clearSessionMessage();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    clearSessionMessage();
     setSubmitting(true);
     try {
       if (isRegister) {
@@ -95,227 +107,243 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-12 bg-slate-50">
-      {/* Left Panel: Live System Overview */}
-      <div className="lg:col-span-6 bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-900 text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute -left-24 -bottom-24 w-96 h-96 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+    <div className="min-h-screen relative bg-pine-950 text-white flex flex-col overflow-x-hidden">
+      {/* Full-Bleed Animated Alpine SVG Backdrop */}
+      <LoginMountainVisual />
 
-        <div className="relative z-10">
-          <Logo size={44} variant="dark" subtitle="Kawasan Tahura Raden Soerjo • Arjuno–Welirang" />
+      {/* Top Bar */}
+      <header className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 flex items-center justify-between gap-3">
+        <Logo size={36} variant="dark" subtitle="Tahura Raden Soerjo • Arjuno–Welirang" />
+        <span className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-emerald-300 text-xs font-semibold backdrop-blur-sm">
+          <Radio className="w-3.5 h-3.5 animate-pulse" />
+          Pemantauan Aktif • 4 Pintu Jalur
+        </span>
+      </header>
 
-          <div className="mt-10 max-w-xl">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
-              <Radio className="w-3.5 h-3.5 animate-pulse" />
-              Prototipe Sistem Pendukung Keputusan Karhutla • SDG 13 & SDG 15
-            </span>
-            <h1 className="mt-4 text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
-              Pemantauan Hotspot Real-Time &amp; Optimasi Rute Tim Reaksi Cepat
+      {/* Main Stage: Natural top-to-bottom on Mobile; Asymmetric 7/5 side-by-side on Desktop */}
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 py-6 lg:py-12 grid lg:grid-cols-12 gap-7 lg:gap-12 items-center">
+        {/* Left on Desktop, Top on Mobile: Editorial Narrative & Sleek Metric Strip */}
+        <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
+          <div className="space-y-2.5 max-w-xl mx-auto lg:mx-0">
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.15] text-white">
+              Pantau Titik Api &amp; Arahkan Regu TRC Lebih Cepat
             </h1>
-            <p className="mt-4 text-slate-300 text-sm lg:text-base leading-relaxed">
-              Mengintegrasikan 6 struktur data murni (Stack Undo/Redo, Queue FIFO O(1), Doubly Circular
-              Linked List Siklus Pemantauan, N-ary RegionTree, Rekursif Backtracking, dan Graf Dijkstra Min-Heap)
-              pada jaringan {stats.monitorNodes} titik jalur pendakian Gunung Arjuno–Welirang.
+            <p className="text-xs sm:text-base text-pine-100/80 leading-relaxed">
+              Pemantauan kondisi suhu dan asap pada {stats.monitorNodes} titik jalur pendakian Gunung
+              Arjuno–Welirang, verifikasi laporan warga, serta penentuan rute respons dan evakuasi terpendek dari 4
+              posko resmi.
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-2 gap-4 max-w-xl">
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <div className="flex items-center gap-2 text-emerald-300 text-xs font-medium">
-                <MapPin className="w-4 h-4" /> Titik Pantau &amp; Posko
-              </div>
-              <div className="mt-1.5 text-2xl font-bold">{stats.monitorNodes} Node</div>
-              <div className="text-xs text-slate-400">{stats.trailEdges ?? 31} ruas jalur berbobot (km)</div>
-            </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <div className="flex items-center gap-2 text-orange-300 text-xs font-medium">
-                <Flame className="w-4 h-4" /> Regu TRC Aktif
-              </div>
-              <div className="mt-1.5 text-2xl font-bold">{stats.activeResponders} Regu</div>
-              <div className="text-xs text-slate-400">{stats.activeHotspots} hotspot aktif/ditangani</div>
-            </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <div className="flex items-center gap-2 text-sky-300 text-xs font-medium">
-                <Users className="w-4 h-4" /> Peran Pengguna
-              </div>
-              <div className="mt-1.5 text-2xl font-bold">{stats.rolesCount} Peran</div>
-              <div className="text-xs text-slate-400">Admin, TRC Lapangan, Warga</div>
-            </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-              <div className="flex items-center gap-2 text-amber-300 text-xs font-medium">
-                <ShieldAlert className="w-4 h-4" /> Status Telemetri
-              </div>
-              <div className="mt-1.5 text-sm font-semibold text-emerald-300">{stats.telemetryStatus}</div>
-              <div className="text-xs text-slate-400">Sinkronisasi SQLite WAL</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative z-10 mt-10 pt-6 border-t border-white/10 text-xs text-slate-400 flex flex-wrap justify-between gap-2">
-          <span>S1 Pendidikan Teknologi Informasi — Universitas Negeri Surabaya (UNESA)</span>
-          <span>Data Geospasial: UPT Tahura Raden Soerjo</span>
-        </div>
-      </div>
-
-      {/* Right Panel: Role Picker & Login Form */}
-      <div className="lg:col-span-6 flex items-center justify-center p-6 lg:p-12">
-        <div className="w-full max-w-lg bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-          <div className="flex items-center justify-between mb-6">
+          {/* Sleek Inline Metric Strip (keeps the full-bleed SVG mountain canvas breathing) */}
+          <div className="inline-grid grid-cols-4 gap-x-5 sm:gap-x-7 gap-y-2 pt-3 border-t border-white/15 text-left">
             <div>
-              <h2 className="text-2xl font-bold text-slate-900">
-                {isRegister ? 'Daftar Akun Warga' : 'Masuk ke SiagaKarhutla'}
-              </h2>
-              <p className="text-sm text-slate-500 mt-1">
-                {isRegister
-                  ? 'Buat akun pelapor untuk mengirim laporan titik api.'
-                  : 'Pilih peran di bawah atau gunakan akun demo siap uji.'}
-              </p>
+              <div className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">
+                {stats.monitorNodes}
+              </div>
+              <div className="text-[11px] sm:text-xs text-pine-200/75">Titik Pantau</div>
+            </div>
+            <div>
+              <div className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">
+                {stats.trailEdges ?? 31}
+              </div>
+              <div className="text-[11px] sm:text-xs text-pine-200/75">Ruas Jalur</div>
+            </div>
+            <div>
+              <div className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-ember-200">
+                {stats.activeResponders}
+              </div>
+              <div className="text-[11px] sm:text-xs text-pine-200/75">Posko TRC</div>
+            </div>
+            <div>
+              <div className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-300">
+                {stats.activeHotspots}
+              </div>
+              <div className="text-[11px] sm:text-xs text-pine-200/75">Titik Aktif</div>
             </div>
           </div>
+        </div>
 
-          {sessionMessage && (
-            <div className="mb-5 rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-900 font-medium flex items-start justify-between gap-2">
-              <span>{sessionMessage}</span>
-              <button
-                type="button"
-                onClick={clearSessionMessage}
-                className="text-amber-700 hover:text-amber-950 font-semibold shrink-0"
-                aria-label="Tutup pesan sesi"
-              >
-                ×
-              </button>
-            </div>
-          )}
+        {/* Right on Desktop, Below Hero on Mobile: Elevated Crisp Login Card */}
+        <div className="lg:col-span-5 w-full max-w-md mx-auto">
+          <div className="bg-white text-slate-900 rounded-3xl border border-white/20 shadow-2xl shadow-black/40 p-6 sm:p-7">
+            <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+              {isRegister ? 'Daftar Akun Warga' : 'Masuk ke SiagaKarhutla'}
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              {isRegister
+                ? 'Buat akun untuk melaporkan titik api dan memantau kondisi jalur.'
+                : 'Pilih peran akses atau gunakan akun demo siap uji.'}
+            </p>
 
-          {!isRegister && (
-            <div className="mb-5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                Pilih Peran Akses
-              </label>
-              <div className="grid grid-cols-1 gap-2.5">
-                {(['admin', 'responder', 'reporter'] as UserRole[]).map((roleKey) => {
-                  const item = DEMO_ACCOUNTS[roleKey];
-                  const active = selectedRole === roleKey;
-                  return (
-                    <button
-                      key={roleKey}
-                      type="button"
-                      onClick={() => setSelectedRole(roleKey)}
-                      className={`text-left rounded-xl border-2 p-3 transition-all ${
-                        active ? item.accent : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm">{item.label}</span>
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/80 border border-slate-200 text-slate-700">
-                          {item.badge}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1">{item.desc}</p>
-                    </button>
-                  );
-                })}
+            {sessionMessage && (
+              <div className="mt-4 rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-900 font-medium flex items-start gap-2">
+                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>{sessionMessage}</span>
               </div>
+            )}
 
-              <button
-                type="button"
-                onClick={handleAutofillDemo}
-                className="mt-3 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold transition-colors"
-              >
-                <Sparkles className="w-4 h-4 text-amber-600" />
-                Isi akun demo untuk peran ini ({DEMO_ACCOUNTS[selectedRole].email})
-              </button>
-            </div>
-          )}
+            {!isRegister && (
+              <div className="mt-5 space-y-2.5">
+                {/* Compact 3-Role Segmented Switch */}
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-canvas border border-canvas-line">
+                  {(['admin', 'responder', 'reporter'] as UserRole[]).map((role) => {
+                    const active = selectedRole === role;
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => setSelectedRole(role)}
+                        className={`py-2 px-2 rounded-lg text-xs font-bold transition-all ${
+                          active
+                            ? role === 'responder'
+                              ? 'bg-ember-600 text-white shadow-sm'
+                              : 'bg-pine-700 text-white shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {ROLE_META[role].shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {isRegister && (
+                <p className="text-[11px] text-slate-500 leading-snug px-0.5">{ROLE_META[selectedRole].desc}</p>
+
+                {/* 4-Posko Specialization Picker when Regu TRC is selected */}
+                {selectedRole === 'responder' && (
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    {TRC_POST_ACCOUNTS.map((post) => {
+                      const active = selectedTrcEmail === post.email;
+                      return (
+                        <button
+                          key={post.code}
+                          type="button"
+                          onClick={() => {
+                            setSelectedTrcEmail(post.email);
+                            handleAutofillDemo(post.email);
+                          }}
+                          className={`text-left px-2.5 py-1.5 rounded-xl border text-[11px] transition-colors ${
+                            active
+                              ? 'border-ember-500 bg-ember-50 text-ember-800 font-bold'
+                              : 'border-canvas-line bg-white hover:bg-canvas text-slate-700'
+                          }`}
+                        >
+                          <div className="truncate">{post.label}</div>
+                          <div className="font-mono text-[10px] opacity-75">{post.code}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleAutofillDemo()}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span className="truncate">Isi akun demo ({activeDemoEmail})</span>
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+              {isRegister && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Contoh: Budi Santoso"
+                    className="w-full rounded-xl border border-canvas-line px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pine-600"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
                 <input
-                  type="text"
+                  type="email"
                   required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Contoh: Budi Santoso"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@siagakarhutla.id"
+                  className="w-full rounded-xl border border-canvas-line px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pine-600"
                 />
               </div>
-            )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@siagakarhutla.id"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-
-            {error && (
-              <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 font-medium">
-                {error}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Kata Sandi</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-canvas-line px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pine-600"
+                />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-semibold py-2.5 px-4 text-sm transition-colors"
-            >
-              {submitting ? 'Memproses...' : isRegister ? 'Daftar & Masuk' : 'Masuk ke Sistem'}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
+              {error && (
+                <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 font-medium">
+                  {error}
+                </div>
+              )}
 
-          <div className="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-600">
-            {isRegister ? (
-              <>
-                Sudah punya akun?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsRegister(false);
-                    setError(null);
-                  }}
-                  className="font-semibold text-emerald-700 hover:underline"
-                >
-                  Kembali ke halaman masuk
-                </button>
-              </>
-            ) : (
-              <>
-                Warga baru ingin melapor?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsRegister(true);
-                    setError(null);
-                  }}
-                  className="font-semibold text-emerald-700 hover:underline"
-                >
-                  Daftar akun pelapor
-                </button>
-              </>
-            )}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-pine-700 hover:bg-pine-800 disabled:opacity-50 text-white font-bold text-sm py-3 transition-colors"
+              >
+                {submitting ? 'Memproses...' : isRegister ? 'Daftar & Masuk' : 'Masuk ke Sistem'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
+
+            <div className="mt-4 text-center text-xs text-slate-500">
+              {isRegister ? (
+                <>
+                  Sudah punya akun?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRegister(false);
+                      setError(null);
+                    }}
+                    className="font-bold text-pine-700 hover:underline"
+                  >
+                    Masuk di sini
+                  </button>
+                </>
+              ) : (
+                <>
+                  Warga baru ingin melapor?{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRegister(true);
+                      setError(null);
+                    }}
+                    className="font-bold text-pine-700 hover:underline"
+                  >
+                    Daftar akun pelapor
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </main>
+
+      {/* Subtle Attribution Footer */}
+      <footer className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pb-5 pt-2 text-[11px] text-pine-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-center sm:text-left">
+        <span>SiagaKarhutla • Universitas Negeri Surabaya (UNESA) • Mode Simulasi Akademik</span>
+        <span>Data Geospasial: UPT Tahura Raden Soerjo &amp; © OpenStreetMap contributors</span>
+      </footer>
     </div>
   );
 };

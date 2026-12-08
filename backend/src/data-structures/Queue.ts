@@ -136,6 +136,36 @@ export class ReportQueue<T extends { id: string } = QueuedReport> {
     return this.head ? this.head.value : null;
   }
 
+  /** Update a queued report in place by ID without changing FIFO position in O(n) time. */
+  public updateById(id: string, patch: Partial<T>): { item: T | null; metrics: QueueOperationMetrics } {
+    const start = performance.now();
+    let stepCount = 0;
+    let curr = this.head;
+
+    while (curr !== null) {
+      stepCount += 1;
+      if (curr.value.id === id) {
+        curr.value = { ...curr.value, ...patch };
+        return {
+          item: curr.value,
+          metrics: {
+            stepCount,
+            executionTimeMs: Number((performance.now() - start).toFixed(3)),
+          },
+        };
+      }
+      curr = curr.next;
+    }
+
+    return {
+      item: null,
+      metrics: {
+        stepCount: Math.max(1, stepCount),
+        executionTimeMs: Number((performance.now() - start).toFixed(3)),
+      },
+    };
+  }
+
   /** Remove a specific report by ID (e.g., cancelled or directly processed) in O(n) time. */
   public removeById(id: string, isCancellation = true): { item: T | null; metrics: QueueOperationMetrics } {
     const start = performance.now();

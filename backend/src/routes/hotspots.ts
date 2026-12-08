@@ -66,6 +66,7 @@ hotspotsRouter.patch(
         newStatus: status,
         assignedResponderId,
         severity,
+        description: typeof req.body.description === 'string' ? req.body.description : undefined,
         tempC: tempC !== undefined ? Number(tempC) : undefined,
         smokePpm: smokePpm !== undefined ? Number(smokePpm) : undefined,
         humidityPct: humidityPct !== undefined ? Number(humidityPct) : undefined,
@@ -76,6 +77,21 @@ hotspotsRouter.patch(
       res.json(result);
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Gagal memperbarui status hotspot.' });
+    }
+  },
+);
+
+/** DELETE /api/hotspots/:id - Admin delete incident record (write-through DB + Queue + LinkedList) */
+hotspotsRouter.delete(
+  '/:id',
+  requireAuth,
+  requireRole('admin'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await dsManager.deleteHotspot(String(req.params.id));
+      res.json(result);
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Gagal menghapus data insiden.' });
     }
   },
 );

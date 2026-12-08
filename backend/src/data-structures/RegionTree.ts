@@ -102,12 +102,21 @@ export class RegionTree {
     return null;
   }
 
-  /** Add a child region under an existing parent region. */
+  /** Add a child region under an existing parent region (rejects duplicate IDs). */
   public addChild(parentId: string, childNode: RegionTreeNode): boolean {
+    if (this.findNode(childNode.id)) return false;
     const parent = this.findNode(parentId);
     if (!parent) return false;
     childNode.parent = parent;
     parent.children.push(childNode);
+    return true;
+  }
+
+  /** Update a region node name by ID in O(n) time. */
+  public updateNode(id: string, name: string): boolean {
+    const target = this.findNode(id);
+    if (!target) return false;
+    target.name = name;
     return true;
   }
 
@@ -122,6 +131,15 @@ export class RegionTree {
       region.monitorNodes.push(monitor);
     }
     return true;
+  }
+
+  /** Detach a geospatial monitor node from a region leaf. */
+  public detachMonitorNode(regionId: string, monitorId: string): boolean {
+    const region = this.findNode(regionId);
+    if (!region) return false;
+    const before = region.monitorNodes.length;
+    region.monitorNodes = region.monitorNodes.filter((m) => m.id !== monitorId);
+    return region.monitorNodes.length < before;
   }
 
   /** Remove a region node and its subtree by ID. */

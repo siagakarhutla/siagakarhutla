@@ -108,20 +108,49 @@ reportsRouter.post(
   },
 );
 
-/** DELETE /api/reports/:id/cancel - Cancel waiting report */
-reportsRouter.delete(
-  '/:id/cancel',
-  requireAuth,
-  requireRole('admin'),
-  async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const result = await dsManager.cancelWaitingReport(String(req.params.id));
-      res.json({ cancelled: result.item, metrics: result.metrics });
-    } catch (error) {
-      res.status(400).json({ error: error instanceof Error ? error.message : 'Gagal membatalkan laporan.' });
+/** PATCH /api/reports/:id - Edit a waiting report (owner reporter or admin) */
+reportsRouter.patch('/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { severity, description } = req.body as {
+      severity?: HotspotSeverity;
+      description?: string;
+    };
+
+    const result = await dsManager.updateWaitingReport({
+      hotspotId: String(req.params.id),
+      requesterId: req.user!.userId,
+      requesterRole: req.user!.role,
+      severity,
+      description,
+    });
+
+    res.json({
+      hotspot: result.hotspot,
+      queueMetrics: result.queueMetrics,
+      queueSnapshot: dsManager.reportQueue.getSnapshot(),
+    });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Gagal memperbarui laporan.' });
+  }
+});
+
+/** DELETE /api/reports/:id/cancel - Cancel waiting report (admin or owner reporter) */
+reportsRouter.delete('/:id/cancel', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const targetId = String(req.params.id);
+    if (req.user!.role !== 'admin') {
+      const existing = await prisma.hotspot.findUnique({ where: { id: targetId } });
+      if (!existing || existing.reporterId !== req.user!.userId || existing.status !== 'menunggu') {
+        res.status(403).json({ error: 'Anda hanya dapat membatalkan laporan milik sendiri yang masih menunggu.' });
+        return;
+      }
     }
-  },
-);
+    const result = await dsManager.cancelWaitingReport(targetId);
+    res.json({ cancelled: result.item, metrics: result.metrics });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Gagal membatalkan laporan.' });
+  }
+});
 
 /** GET /api/reports/my - Citizen personal report history */
 reportsRouter.get('/my', requireAuth, async (req: AuthenticatedRequest, res: Response) => {

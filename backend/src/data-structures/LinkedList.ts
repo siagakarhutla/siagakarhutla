@@ -48,18 +48,19 @@ export class CircularHotspotLinkedList {
   private head: DoublyCircularNode | null = null;
   private tail: DoublyCircularNode | null = null;
   private currentPatrol: DoublyCircularNode | null = null;
+  private nodeIndex = new Map<string, DoublyCircularNode>();
   private _size = 0;
 
-  /** Insert a new active hotspot at the tail of the circular list in O(1) time. */
+  /** Insert a new active hotspot at the tail of the circular list in strict O(1) time. */
   public insert(data: ActiveHotspotNodeData): LinkedListMetrics {
     const start = performance.now();
 
-    // Prevent duplicate hotspot IDs by updating in place if already present
-    const existing = this.findNodeById(data.id);
-    if (existing.node) {
-      existing.node.data = { ...existing.node.data, ...data };
+    // Prevent duplicate hotspot IDs in O(1) via direct node reference map
+    const existingNode = this.nodeIndex.get(data.id);
+    if (existingNode) {
+      existingNode.data = { ...existingNode.data, ...data };
       return {
-        stepCount: existing.steps,
+        stepCount: 1,
         executionTimeMs: Number((performance.now() - start).toFixed(3)),
       };
     }
@@ -79,6 +80,7 @@ export class CircularHotspotLinkedList {
       this.tail = newNode;
     }
 
+    this.nodeIndex.set(data.id, newNode);
     this._size += 1;
     return {
       stepCount: 1,
@@ -148,6 +150,7 @@ export class CircularHotspotLinkedList {
       }
     }
 
+    this.nodeIndex.delete(id);
     this._size -= 1;
     return {
       deleted: removedData,
@@ -247,6 +250,7 @@ export class CircularHotspotLinkedList {
     this.head = null;
     this.tail = null;
     this.currentPatrol = null;
+    this.nodeIndex.clear();
     this._size = 0;
   }
 

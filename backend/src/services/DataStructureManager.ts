@@ -632,7 +632,7 @@ class DataStructureManager {
     return { item: dequeued.item, hotspot: updated, metrics: dequeued.metrics };
   }
 
-  /** Write-Through: Update hotspot status (and optionally assign responder or update telemetry). */
+  /** Write-Through: Update hotspot status (and optionally assign responder, description, or telemetry). */
   public async updateHotspotStatus(params: {
     hotspotId: string;
     actorId: string;
@@ -640,6 +640,7 @@ class DataStructureManager {
     newStatus: HotspotStatus;
     assignedResponderId?: string | null;
     severity?: HotspotSeverity;
+    description?: string;
     tempC?: number;
     smokePpm?: number;
     humidityPct?: number;
@@ -671,6 +672,7 @@ class DataStructureManager {
               ? params.assignedResponderId
               : existing.assignedResponderId,
           severity: nextSeverity,
+          description: params.description !== undefined ? params.description.trim() : existing.description,
           tempC: nextTempC,
           smokePpm: nextSmokePpm,
           humidityPct: nextHumidityPct,
@@ -757,12 +759,73 @@ class DataStructureManager {
     if (!existing) throw new Error('Laporan tidak ditemukan.');
 
     await prisma.$transaction(async (tx) => {
+      await tx.activityLog.deleteMany({ where: { hotspotId } });
       await tx.hotspot.delete({ where: { id: hotspotId } });
     });
 
     const removed = this.reportQueue.removeById(hotspotId, true);
     this.patrolList.delete(hotspotId);
     return removed;
+  }
+
+  /** Write-Through: Update waiting report severity or description while preserving FIFO position. */
+  public async updateWaitingReport(params: {
+    hotspotId: string;
+    requesterId: string;
+    requesterRole: string;
+    severity?: HotspotSeverity;
+    description?: string;
+  }) {
+    const existing = await prisma.hotspot.findUnique({
+      where: { id: params.hotspotId },
+      include: { node: true, reporter: true },
+    });
+    if (!existing) throw new Error('Laporan tidak ditemukan.');
+    if (existing.status !== 'menunggu') {
+      throw new Error('Hanya laporan berstatus menunggu verifikasi yang dapat disunting.');
+    }
+    if (params.requesterRole !== 'admin' && existing.reporterId !== params.requesterId) {
+      throw new Error('Anda tidak memiliki izin menyunting laporan ini.');
+    }
+
+    const nextSeverity = params.severity ?? (existing.severity as HotspotSeverity);
+    const nextDescription = params.description !== undefined ? params.description.trim() : existing.description;
+    if (!nextDescription) {
+      throw new Error('Deskripsi laporan tidak boleh kosong.');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      return tx.hotspot.update({
+        where: { id: params.hotspotId },
+        data: {
+          severity: nextSeverity,
+          description: nextDescription,
+        },
+        include: { node: true, reporter: true },
+      });
+    });
+
+    const queueRes = this.reportQueue.updateById(updated.id, {
+      severity: nextSeverity,
+      description: nextDescription,
+    });
+
+    return { hotspot: updated, queueMetrics: queueRes.metrics };
+  }
+
+  /** Write-Through: Delete an incident/hotspot record and remove from Queue & Circular Linked List. */
+  public async deleteHotspot(hotspotId: string) {
+    const existing = await prisma.hotspot.findUnique({ where: { id: hotspotId } });
+    if (!existing) throw new Error('Data insiden tidak ditemukan.');
+
+    await prisma.$transaction(async (tx) => {
+      await tx.activityLog.deleteMany({ where: { hotspotId } });
+      await tx.hotspot.delete({ where: { id: hotspotId } });
+    });
+
+    this.reportQueue.removeById(hotspotId, true);
+    const listRemoved = this.patrolList.delete(hotspotId);
+    return { deletedId: hotspotId, listMetrics: listRemoved.metrics };
   }
 
   /** Write-Through: Undo latest action on Stack (DB-first revert status, severity, & 4 sensors). */
